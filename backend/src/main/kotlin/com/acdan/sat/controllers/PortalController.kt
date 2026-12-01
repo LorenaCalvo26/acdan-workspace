@@ -219,22 +219,6 @@ object PortalController {
         return ControllerResponse(200, """{"ok":true}""")
     }
 
-    /** Cambiar la contraseña estando dentro del portal. */
-    fun cambiarPassword(req: PortalPasswordRequest): ControllerResponse {
-        val rfc = rfcDeSesion(req.token) ?: return ControllerResponse(401, """{"error":"SESION_VENCIDA"}""")
-        if (req.password.orEmpty().length < 8) return ControllerResponse(400, """{"error":"PASSWORD_MIN_8"}""")
-        val item = runCatching { dynamo().getItem(clientesTable(), "pk", rfc) }.getOrNull()
-            ?: return ControllerResponse(404, """{"error":"CLIENTE_NO_ENCONTRADO"}""")
-        val salt = UUID.randomUUID().toString()
-        val merged = item.toMutableMap()
-        merged["portalPasswordHash"] = AuthStore.sha256(req.password + salt)
-        merged["portalPasswordSalt"] = salt
-        merged["portalPasswordDesde"] = Instant.now().toString()
-        runCatching { dynamo().insertItem(clientesTable(), merged.mapValues { it.value.toString() }) }
-            .getOrElse { return ControllerResponse(500, """{"error":"ERROR_GUARDANDO"}""") }
-        return ControllerResponse(200, """{"ok":true}""")
-    }
-
     /** Valida una sesión de cliente guardada (para abrir directo al resumen). */
     fun sesion(req: PortalTokenRequest): ControllerResponse {
         val rfc = rfcDeSesion(req.token) ?: return ControllerResponse(401, """{"error":"SESION_VENCIDA"}""")

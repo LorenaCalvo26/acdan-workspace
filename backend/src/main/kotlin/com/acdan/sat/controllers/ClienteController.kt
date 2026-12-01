@@ -3,6 +3,7 @@ package com.acdan.sat.controllers
 import com.acdan.sat.schemas.*
 import com.acdan.sat.scripts.Auditoria
 import com.acdan.sat.scripts.CfdiStore
+import com.acdan.sat.scripts.EmailNotifier
 import com.acdan.sat.scripts.CredentialStore
 import com.acdan.sat.scripts.EcsScaler
 import com.acdan.sat.scripts.Programacion
@@ -207,6 +208,20 @@ object ClienteController {
             if (res.statusCode == 200) ok.add(row.rfc.uppercase())
             else errors.add("Fila ${i + 2} · ${norm.rfc.trim().uppercase()}: ${traducirErrores(res.body)}")
         }
+
+        // Copia de cortesía para el equipo: confirma qué se dio de alta y a qué
+        // correo salió cada bienvenida. No sustituye el correo del contribuyente.
+        if (payload.copiaEmail.isNotBlank()) {
+            runCatching {
+                EmailNotifier.notificarCargaMasiva(
+                    destino = payload.copiaEmail.trim(),
+                    insertados = ok,
+                    errores = errors,
+                    filas = payload.rows.map { it.normalizado() }
+                )
+            }.onFailure { println("[carga] no se pudo enviar la copia: ${it.message}") }
+        }
+
         return ControllerResponse(200, """{"ok":true,"insertados":${ok.size},"errores":${errors.size},"detalle":${toJsonArray(errors)}}""")
     }
 

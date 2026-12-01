@@ -81,7 +81,9 @@ data class BulkClienteRow(
  * Solicitud de carga masiva de clientes enviada desde el cliente Web.
  */
 data class BulkUploadRequest(
-    val rows: List<BulkClienteRow> = emptyList()
+    val rows: List<BulkClienteRow> = emptyList(),
+    /** Correo opcional del equipo que recibe el resumen de la carga. */
+    val copiaEmail: String = ""
 )
 
 /**

@@ -63,6 +63,8 @@ function normalizarFila(raw: any): Record<string, any> {
 /** Si se pasa `despacho`, todos los clientes del archivo quedan ligados a ese despacho. */
 export default function UploadExcel({ onDone, despacho }: { onDone: () => void; despacho?: { rfc: string; nombre: string } }) {
   const [msg, setMsg] = useState('')
+  // Copia de control para el equipo: confirma qué se cargó y a quién se avisó.
+  const [copia, setCopia] = useState('')
   const [bad, setBad] = useState(false)
   const [loading, setLoading] = useState(false)
   const [arrastrando, setArrastrando] = useState(false)
@@ -120,7 +122,7 @@ export default function UploadExcel({ onDone, despacho }: { onDone: () => void; 
         // Un lote que falle no debe tumbar el resto: se anota y se sigue.
         let r: any = null
         try {
-          r = await api('/clientes/bulk', { method: 'POST', body: JSON.stringify({ rows: trozo }) })
+          r = await api('/clientes/bulk', { method: 'POST', body: JSON.stringify({ rows: trozo, copiaEmail: copia.trim() }) })
         } catch {
           r = null
         }
@@ -196,6 +198,22 @@ export default function UploadExcel({ onDone, despacho }: { onDone: () => void; 
         <a className="inline-block text-xs text-dorado font-semibold hover:underline mt-1" href="/excel-template.csv" download>
           Descargar plantilla →
         </a>
+      </div>
+
+      <div className="mt-3">
+        <label className="label" htmlFor="copia-carga">Enviar copia de control a (opcional)</label>
+        <input
+          id="copia-carga"
+          className="input"
+          type="email"
+          placeholder="equipo@acdanconsultores.com.mx"
+          value={copia}
+          onChange={e => setCopia(e.target.value)}
+        />
+        <p className="text-[11px] text-marino/40 mt-1.5">
+          Aquí llega un resumen con los RFC cargados y el correo al que salió cada bienvenida.
+          Los contribuyentes reciben su correo igual.
+        </p>
       </div>
 
       <label

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es"><head><meta name="color-scheme" content="light"></head><body style="margin:0;padding:0;background:#FFFFFF;" bgcolor="#FFFFFF">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" bgcolor="#FFFFFF" style="background:#FFFFFF;padding:32px 12px;">
+  <tr><td align="center">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;">
+      <tr><td style="padding:0 0 16px;text-align:center;">
+        <img src="{{ logoPilli }}" alt="Pilli" width="64" style="display:block;border:0;max-width:64px;height:auto;margin:0 auto;"/>
+        <div style="font-family:Helvetica,Arial,sans-serif;font-size:10px;letter-spacing:1.6px;color:#7B8AA0;text-transform:uppercase;margin-top:8px;">Pilli Contable · Carga masiva</div>
+        <div style="height:2px;width:48px;background:#C9A86A;margin:8px auto 0;border-radius:2px;"></div>
+      </td></tr>
+      <tr><td bgcolor="#FFFFFF" style="background:#FFFFFF;border:1px solid #E6EAF0;border-radius:14px;padding:28px;">
+        <h2 style="margin:0 0 6px;font-family:Helvetica,Arial,sans-serif;font-size:20px;color:#0F2A44;">Se cargaron {{ insertados }} de {{ total }} contribuyentes</h2>
+        <p style="margin:0 0 16px;font-family:Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#33465B;">
+          A cada uno se le envió su correo de bienvenida con el código de acceso. Esta es la copia de control para el equipo.
+        </p>
+
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#33465B;border-collapse:collapse;">
+          <tr>
+            <th align="left" style="padding:6px 8px;border-bottom:2px solid #0F2A44;color:#0F2A44;">RFC</th>
+            <th align="left" style="padding:6px 8px;border-bottom:2px solid #0F2A44;color:#0F2A44;">Contribuyente</th>
+            <th align="left" style="padding:6px 8px;border-bottom:2px solid #0F2A44;color:#0F2A44;">Correo</th>
+          </tr>
+          {{ filas }}
+        </table>
+
+        {{ errores }}
+      </td></tr>
+      <tr><td style="padding:18px 8px 0;text-align:center;">
+        <div style="font-family:Helvetica,Arial,sans-serif;font-size:11px;color:#5A6B7E;"><strong style="color:#0F2A44;">Pilli Contable</strong> · Automatización fiscal de ACDAN Consultores</div>
+        <div style="font-family:Helvetica,Arial,sans-serif;font-size:11px;color:#8B99AA;margin-top:4px;">Este correo se generó automáticamente · lcalvo@acdanconsultores.com.mx No respondas a este mensaje.</div>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>
