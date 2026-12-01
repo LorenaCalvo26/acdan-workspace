@@ -358,12 +358,12 @@ object EmailNotifier {
 
         enviar(emailCliente.trim(), asunto, cuerpo)
 
-        // Copia idéntica al equipo: sirve para comprobar que el correo salió,
-        // con el mismo contenido que recibió el contribuyente.
+        // Copia idéntica al equipo: mismo asunto y mismo contenido que recibió
+        // el contribuyente, para comprobar que el correo salió tal cual.
         if (copiaEmail.isNotBlank() && esEmail(copiaEmail) &&
             !copiaEmail.trim().equals(emailCliente.trim(), ignoreCase = true)
         ) {
-            enviar(copiaEmail.trim(), "[Copia] $asunto", cuerpo)
+            enviar(copiaEmail.trim(), asunto, cuerpo)
         }
     }
 
