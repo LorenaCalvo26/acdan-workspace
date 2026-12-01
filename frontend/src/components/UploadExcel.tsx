@@ -211,8 +211,8 @@ export default function UploadExcel({ onDone, despacho }: { onDone: () => void; 
           onChange={e => setCopia(e.target.value)}
         />
         <p className="text-[11px] text-marino/40 mt-1.5">
-          Aquí llega un resumen con los RFC cargados y el correo al que salió cada bienvenida.
-          Los contribuyentes reciben su correo igual.
+          Aquí llega una copia de cada correo que recibe el contribuyente, para confirmar que sí salió.
+          El contribuyente lo recibe igual.
         </p>
       </div>
 
