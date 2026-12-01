@@ -34,7 +34,9 @@ data class ClienteForm(
     val horaProgramada: String = "",
     val cfdiMensual: Boolean = true,
     /** RFC del despacho al que pertenece la cartera; vacío = cliente individual. */
-    val despacho: String = ""
+    val despacho: String = "",
+    /** Copia de la bienvenida para el equipo (no se guarda en la base). */
+    val copiaEmail: String = ""
 ) {
     fun credencial(): String = if (ciec.isNotBlank()) ciec else password
     fun normalizado(): ClienteForm = copy(

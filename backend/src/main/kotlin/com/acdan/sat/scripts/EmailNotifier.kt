@@ -182,49 +182,6 @@ object EmailNotifier {
         )
     }
 
-    /**
-     * Copia de control de una carga masiva: qué contribuyentes quedaron dados de
-     * alta y a qué correo se les mandó la bienvenida. Va al buzón del equipo,
-     * no al del contribuyente.
-     */
-    fun notificarCargaMasiva(
-        destino: String,
-        insertados: List<String>,
-        errores: List<String>,
-        filas: List<com.acdan.sat.schemas.BulkClienteRow>
-    ) {
-        if (!activo()) return
-        if (destino.isBlank() || !esEmail(destino)) return
-
-        val porRfc = filas.associateBy { it.rfc.trim().uppercase() }
-        val cuerpo = insertados.joinToString("") { rfc ->
-            val f = porRfc[rfc]
-            "<tr>" +
-                "<td style=\"padding:6px 8px;border-bottom:1px solid #EDF0F4;font-family:monospace;\">" + esc(rfc) + "</td>" +
-                "<td style=\"padding:6px 8px;border-bottom:1px solid #EDF0F4;\">" + esc(f?.nombre.orEmpty()) + "</td>" +
-                "<td style=\"padding:6px 8px;border-bottom:1px solid #EDF0F4;font-size:11px;\">" + esc(f?.email.orEmpty()) + "</td>" +
-                "</tr>"
-        }
-        val listaErrores = if (errores.isEmpty()) "" else
-            "<div style=\"margin-top:16px;background:#FFF5F5;border-left:4px solid #E53E3E;padding:12px;border-radius:4px;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#C53030;\">" +
-                errores.joinToString("<br/>") { esc(it) }.take(2000) +
-                "</div>"
-
-        enviar(
-            destino.trim(),
-            "Carga masiva: ${insertados.size} de ${filas.size} contribuyentes",
-            plantilla(
-                "carga-resumen.html",
-                marcas() + mapOf(
-                    "insertados" to insertados.size.toString(),
-                    "total" to filas.size.toString(),
-                    "filas" to cuerpo,
-                    "errores" to listaErrores
-                )
-            )
-        )
-    }
-
     /** Procesa la solicitud del formulario de contacto del sitio web institucional. */
     fun notificarLeadContacto(
         nombre: String,
@@ -365,7 +322,9 @@ object EmailNotifier {
         rfc: String,
         codigo: String,
         ligaPortal: String,
-        marca: Marca = Marca()
+        marca: Marca = Marca(),
+        /** Copia idéntica para el equipo, para comprobar que sí salió. */
+        copiaEmail: String = ""
     ) {
         if (!activo()) return
         if (emailCliente.isBlank() || !esEmail(emailCliente)) return
@@ -378,10 +337,8 @@ object EmailNotifier {
             else -> pilliLogo
         }
         val saludo = nombreCorto(nombreCliente)
-        enviar(
-            emailCliente.trim(),
-            "Tu portal fiscal ya está activo, $saludo",
-            plantilla(
+        val asunto = "Tu portal fiscal ya está activo, $saludo"
+        val cuerpo = plantilla(
                 "cliente-bienvenida.html",
                 marcas() + mapOf(
                     "saludo" to esc(saludo),
@@ -398,7 +355,16 @@ object EmailNotifier {
                     )
                 )
             )
-        )
+
+        enviar(emailCliente.trim(), asunto, cuerpo)
+
+        // Copia idéntica al equipo: sirve para comprobar que el correo salió,
+        // con el mismo contenido que recibió el contribuyente.
+        if (copiaEmail.isNotBlank() && esEmail(copiaEmail) &&
+            !copiaEmail.trim().equals(emailCliente.trim(), ignoreCase = true)
+        ) {
+            enviar(copiaEmail.trim(), "[Copia] $asunto", cuerpo)
+        }
     }
 
     /**

@@ -136,7 +136,7 @@ object ClienteController {
         if (form.email.isNotBlank()) {
             val teniaEmail = previos?.get("email")?.toString().orEmpty().isNotBlank()
             val teniaAcceso = previos?.get("portalActivo")?.toString() == "true"
-            if (!teniaEmail || !teniaAcceso) runCatching { PortalController.generarPara(rfc) }
+            if (!teniaEmail || !teniaAcceso) runCatching { PortalController.generarPara(rfc, form.copiaEmail) }
         }
         return ControllerResponse(200, """{"ok":true,"rfc":"$rfc"}""")
     }
@@ -202,24 +202,12 @@ object ClienteController {
                     frecuenciaDias = norm.frecuenciaDias,
                     fechaProgramada = norm.fechaProgramada,
                     horaProgramada = norm.horaProgramada,
-                    despacho = norm.despacho
+                    despacho = norm.despacho,
+                    copiaEmail = payload.copiaEmail
                 )
             )
             if (res.statusCode == 200) ok.add(row.rfc.uppercase())
             else errors.add("Fila ${i + 2} · ${norm.rfc.trim().uppercase()}: ${traducirErrores(res.body)}")
-        }
-
-        // Copia de cortesía para el equipo: confirma qué se dio de alta y a qué
-        // correo salió cada bienvenida. No sustituye el correo del contribuyente.
-        if (payload.copiaEmail.isNotBlank()) {
-            runCatching {
-                EmailNotifier.notificarCargaMasiva(
-                    destino = payload.copiaEmail.trim(),
-                    insertados = ok,
-                    errores = errors,
-                    filas = payload.rows.map { it.normalizado() }
-                )
-            }.onFailure { println("[carga] no se pudo enviar la copia: ${it.message}") }
         }
 
         return ControllerResponse(200, """{"ok":true,"insertados":${ok.size},"errores":${errors.size},"detalle":${toJsonArray(errors)}}""")

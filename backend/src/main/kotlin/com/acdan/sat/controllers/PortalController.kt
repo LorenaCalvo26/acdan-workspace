@@ -96,7 +96,7 @@ object PortalController {
     }
 
     /** Genera el código sin pedir token (uso interno: alta automática). */
-    internal fun generarPara(rfc: String): String? {
+    internal fun generarPara(rfc: String, copiaEmail: String = ""): String? {
         val key = rfc.trim().uppercase()
         if (key.isBlank()) return null
         val item = runCatching { dynamo().getItem(clientesTable(), "pk", key) }.getOrNull()
@@ -131,7 +131,8 @@ object PortalController {
                 nombreCliente = item["nombre"]?.toString().orEmpty(),
                 rfc = key, codigo = codigo,
                 ligaPortal = com.acdan.sat.scripts.EmailNotifier.ligaPortal(key),
-                marca = marca
+                marca = marca,
+                copiaEmail = copiaEmail
             )
         }
         return codigo
