@@ -8,6 +8,9 @@ import com.acdan.sat.scripts.CfdiConfigStore
 data class ConfigRequest(val token: String = "", val dia: Int = 0, val reintentos: Int = -1)
 
 @JsonIgnoreProperties(ignoreUnknown = true)
+data class CargaConfigRequest(val token: String = "", val copiaEmail: String = "")
+
+@JsonIgnoreProperties(ignoreUnknown = true)
 data class LogoPilliRequest(val token: String = "", val fileType: String = "", val url: String = "")
 
 /**
@@ -24,6 +27,24 @@ object ConfigController {
         if (!esAdmin(req.token)) return ControllerResponse(401, """{"error":"SOLO_ADMIN"}""")
         val cfg = CfdiConfigStore.leer()
         return ControllerResponse(200, """{"ok":true,"dia":${cfg.dia},"reintentos":${cfg.reintentos}}""")
+    }
+
+    /** Copia de control de las cargas masivas (solo admin). */
+    fun leerCarga(req: CargaConfigRequest): ControllerResponse {
+        if (!esAdmin(req.token)) return ControllerResponse(401, """{"error":"SOLO_ADMIN"}""")
+        val cfg = com.acdan.sat.scripts.CargaConfigStore.leer()
+        return ControllerResponse(200, """{"ok":true,"copiaEmail":"${cfg.copiaEmail}"}""")
+    }
+
+    fun guardarCarga(req: CargaConfigRequest): ControllerResponse {
+        if (!esAdmin(req.token)) return ControllerResponse(401, """{"error":"SOLO_ADMIN"}""")
+        val correo = req.copiaEmail.trim()
+        // Vacío es válido: significa "no mandar copia a nadie".
+        if (correo.isNotBlank() && !correo.matches(Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"))) {
+            return ControllerResponse(400, """{"error":"EMAIL_INVALIDO"}""")
+        }
+        val cfg = com.acdan.sat.scripts.CargaConfigStore.guardar(correo)
+        return ControllerResponse(200, """{"ok":true,"copiaEmail":"${cfg.copiaEmail}"}""")
     }
 
     /** Firma la subida del logo de Pilli (solo admin). */

@@ -185,6 +185,9 @@ object ClienteController {
         val ok = mutableListOf<String>()
         val errors = mutableListOf<String>()
         
+        // La copia de control sale de Configuración; la petición puede sobrescribirla.
+        val copia = payload.copiaEmail.ifBlank { com.acdan.sat.scripts.CargaConfigStore.leer().copiaEmail }
+
         payload.rows.forEachIndexed { i, row ->
             val norm = row.normalizado()
             val v = validate(norm, schema)
@@ -203,7 +206,7 @@ object ClienteController {
                     fechaProgramada = norm.fechaProgramada,
                     horaProgramada = norm.horaProgramada,
                     despacho = norm.despacho,
-                    copiaEmail = payload.copiaEmail
+                    copiaEmail = copia
                 )
             )
             if (res.statusCode == 200) ok.add(row.rfc.uppercase())
