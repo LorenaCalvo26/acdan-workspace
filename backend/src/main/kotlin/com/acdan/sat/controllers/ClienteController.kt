@@ -167,6 +167,7 @@ object ClienteController {
             partes += when {
                 bruto.contains("invalid_rfc") || bruto.contains("RFC_INVALIDO") ->
                     "el RFC no tiene formato válido"
+                bruto.contains("FECHA_INVALIDA:") -> ("la fecha no se entiende: llegó «" + bruto.substringAfter("FECHA_INVALIDA:").take(30) + "»")
                 bruto.contains("FECHA_PASADA") ->
                     "la fecha de la próxima corrida ya pasó; pon una fecha futura"
                 bruto.contains("FECHA_INVALIDA") ->

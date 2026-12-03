@@ -8,6 +8,22 @@ type Resultado = { ok: number; errores: number; detalle?: string[] }
 function dos(n: number) { return String(n).padStart(2, '0') }
 
 /** Acepta celdas fecha de Excel, ISO `YYYY-MM-DD` o `dd/mm/yyyy`. */
+const MESES: Record<string, number> = {
+  enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6,
+  julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
+  ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, oct: 10, nov: 11, dic: 12
+}
+
+/**
+ * Fecha de la celda a `AAAA-MM-DD`.
+ *
+ * Acepta lo que la gente escribe de verdad en Excel: fecha real, ISO con o sin
+ * hora, dd/mm/aaaa (también con guiones o puntos), año de dos dígitos,
+ * "3 de diciembre de 2026" y el número de serie como texto.
+ *
+ * Si no reconoce el valor lo devuelve tal cual: el backend lo dice con el dato
+ * exacto en el reporte, en vez de un mensaje genérico.
+ */
 function fechaISO(v: any): string {
   if (v == null || v === '') return ''
   if (v instanceof Date && !Number.isNaN(v.getTime())) {
@@ -17,15 +33,33 @@ function fechaISO(v: any): string {
     const d = XLSX.SSF.parse_date_code(v)
     if (d) return `${d.y}-${dos(d.m)}-${dos(d.d)}`
   }
-  const s = String(v).trim()
-  // ISO, con o sin hora: "2026-12-03", "2026-12-03 00:00:00", "2026-12-03T00:00"
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10)
-  // dd/mm/aaaa con o sin hora, y año de dos dígitos
-  const m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:[\sT].*)?$/.exec(s)
-  if (m) {
-    const anio = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])
-    return `${anio}-${dos(Number(m[2]))}-${dos(Number(m[1]))}`
+  const s = String(v).trim().replace(/\s+/g, ' ')
+  const limpio = s.toLowerCase()
+
+  // ISO: 2026-12-03 (con o sin hora detrás)
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s)
+  if (iso) return `${iso[1]}-${dos(Number(iso[2]))}-${dos(Number(iso[3]))}`
+
+  // dd/mm/aaaa, dd-mm-aaaa, dd.mm.aaaa (con o sin hora detrás)
+  const dmy = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})(?![\d])/.exec(s)
+  if (dmy) {
+    const anio = dmy[3].length === 2 ? 2000 + Number(dmy[3]) : Number(dmy[3])
+    return `${anio}-${dos(Number(dmy[2]))}-${dos(Number(dmy[1]))}`
   }
+
+  // 3 de diciembre de 2026 · 3 dic 2026 · 3-dic-2026
+  const texto = /^(\d{1,2})\s*(?:de\s+)?([a-záéíóúñ]+)\.?\s*(?:de\s+)?(\d{4})/i.exec(limpio)
+  if (texto) {
+    const mes = MESES[texto[2]]
+    if (mes) return `${texto[3]}-${dos(mes)}-${dos(Number(texto[1]))}`
+  }
+
+  // número de serie como texto (ej. "46085")
+  if (/^\d{4,6}$/.test(s)) {
+    const d = XLSX.SSF.parse_date_code(Number(s))
+    if (d && d.y > 1990) return `${d.y}-${dos(d.m)}-${dos(d.d)}`
+  }
+
   return s
 }
 
@@ -39,13 +73,15 @@ function horaHHMM(v: any): string {
     const total = Math.round(v * 24 * 60)
     return `${dos(Math.floor(total / 60) % 24)}:${dos(total % 60)}`
   }
-  const s = String(v).trim()
-  if (/^\d{4}-\d{2}-\d{2}[\sT]/.test(s)) {
-    const h = /[\sT](\d{1,2}):(\d{2})/.exec(s)
-    if (h) return `${dos(Number(h[1]))}:${h[2]}`
+  const s = String(v).trim().toLowerCase()
+  const m = /(\d{1,2}):(\d{2})\s*([ap])\.?\s*m\.?/.exec(s)
+  if (m) {
+    let h = Number(m[1]) % 12
+    if (m[3] === 'p') h += 12
+    return `${dos(h)}:${m[2]}`
   }
-  const m = /^(\d{1,2}):(\d{2})/.exec(s)
-  if (m) return `${dos(Number(m[1]))}:${m[2]}`
+  const hm = /(\d{1,2}):(\d{2})/.exec(s)
+  if (hm) return `${dos(Number(hm[1]))}:${hm[2]}`
   return s
 }
 
