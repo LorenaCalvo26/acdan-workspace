@@ -154,8 +154,8 @@ export default function UploadExcel({ onDone, despacho }: { onDone: () => void; 
             ciec: txt(r['contrasena'] || r['contrasenasat'] || r['contrasea'] || r['contraseaa'] || r['ciec'] || r['password'] || r['pass'] || r['clave']),
             tipos: txt(r['tipodocs'] || '32d').split(/[;,]/).map((s: string) => s.trim()).filter(Boolean),
             frecuenciaDias: Number(txt(r['frecuenciadias']).replace(',', '.') || 25),
-            fechaProgramada: fechaISO(txt(r['fechaprogramada'] || r['fecha'])),
-            horaProgramada: horaHHMM(txt(r['horaprogramada'] || r['hora'])),
+            fechaProgramada: fechaISO(r['fechaprogramada'] ?? r['fecha']),
+            horaProgramada: horaHHMM(r['horaprogramada'] ?? r['hora']),
             // La columna Despacho del archivo manda; si no viene, se usa el despacho elegido.
             despacho: txt(r['despacho']).toUpperCase() || (despacho?.rfc || '')
           }
