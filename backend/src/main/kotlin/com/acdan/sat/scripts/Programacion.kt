@@ -33,26 +33,32 @@ object Programacion {
     }
 
     /** Convierte fecha `YYYY-MM-DD` + hora local de México a un instante UTC. */
-    fun parseFechaHora(fecha: String, hora: String): Instant {
+    /**
+     * Fecha en cualquiera de los formatos que llegan del Excel: ISO
+     * (`2026-12-03`), con hora (`2026-12-03 00:00:00`) o dd/MM/aaaa
+     * (`03/12/2026`, también con hora). Un solo lugar decide, para que la
+     * validación y el cálculo del día no se contradigan.
+     */
+    fun parseDia(fecha: String): LocalDate {
         val raw = fecha.trim()
         if (raw.isBlank()) throw IllegalArgumentException("FECHA_REQUERIDA")
-        // Se acepta ISO y también el formato dd/MM/aaaa que usa la gente en Excel.
-        val dia = runCatching { LocalDate.parse(raw) }.getOrElse {
-            val m = Regex("^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})")
-                .find(raw.trim())
-                ?: throw IllegalArgumentException("FECHA_INVALIDA")
-            runCatching {
-                LocalDate.of(m.groupValues[3].toInt(), m.groupValues[2].toInt(), m.groupValues[1].toInt())
-            }.getOrElse { throw IllegalArgumentException("FECHA_INVALIDA") }
-        }
+        runCatching { LocalDate.parse(raw) }.getOrNull()?.let { return it }
+        runCatching { LocalDate.parse(raw.take(10)) }.getOrNull()?.let { return it }
+        val m = Regex("^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})").find(raw)
+            ?: throw IllegalArgumentException("FECHA_INVALIDA")
+        return runCatching {
+            LocalDate.of(m.groupValues[3].toInt(), m.groupValues[2].toInt(), m.groupValues[1].toInt())
+        }.getOrElse { throw IllegalArgumentException("FECHA_INVALIDA") }
+    }
+
+    fun parseFechaHora(fecha: String, hora: String): Instant {
+        val dia = parseDia(fecha)
         val time = runCatching { LocalTime.parse(normalizarHora(hora), salidaHora) }
             .getOrElse { throw IllegalArgumentException("HORA_INVALIDA") }
         return dia.atTime(time).atZone(zona).toInstant()
     }
 
-    fun diaDe(fecha: String): Int =
-        runCatching { LocalDate.parse(fecha.trim()).dayOfMonth }
-            .getOrElse { throw IllegalArgumentException("FECHA_INVALIDA") }
+    fun diaDe(fecha: String): Int = parseDia(fecha).dayOfMonth
 
     /**
      * Siguiente ocurrencia mensual estrictamente posterior a [desde].
