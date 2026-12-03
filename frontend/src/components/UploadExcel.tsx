@@ -8,6 +8,48 @@ type Resultado = { ok: number; errores: number; detalle?: string[] }
 function dos(n: number) { return String(n).padStart(2, '0') }
 
 /** Acepta celdas fecha de Excel, ISO `YYYY-MM-DD` o `dd/mm/yyyy`. */
+/**
+ * Lee un CSV respetando comillas y comas dentro de un campo.
+ *
+ * Se hace a mano a propósito: la librería de Excel interpreta "03/12/2026"
+ * como 12 de marzo (formato gringo) y cambia la fecha. Leyendo el texto tal
+ * cual, el parser decide con el formato correcto (dd/mm/aaaa).
+ */
+function leerCsv(texto: string): Record<string, string>[] {
+  const filas: string[][] = []
+  let campo = ''
+  let fila: string[] = []
+  let comillas = false
+
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i]
+    if (comillas) {
+      if (c === '"') {
+        if (texto[i + 1] === '"') { campo += '"'; i++ }
+        else comillas = false
+      } else campo += c
+    } else if (c === '"') {
+      comillas = true
+    } else if (c === ',') {
+      fila.push(campo); campo = ''
+    } else if (c === '\n') {
+      fila.push(campo); campo = ''; filas.push(fila); fila = []
+    } else if (c !== '\r') {
+      campo += c
+    }
+  }
+  if (campo !== '' || fila.length) { fila.push(campo); filas.push(fila) }
+
+  const encabezado = (filas.shift() || []).map(h => h.trim().replace(/^\uFEFF/, ''))
+  return filas
+    .filter(f => f.some(v => String(v).trim() !== ''))
+    .map(f => {
+      const obj: Record<string, string> = {}
+      encabezado.forEach((h, i) => { obj[h] = f[i] ?? '' })
+      return obj
+    })
+}
+
 const MESES: Record<string, number> = {
   enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6,
   julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
@@ -131,13 +173,19 @@ export default function UploadExcel({ onDone, despacho }: { onDone: () => void; 
       // La libreria lee los CSV como Latin-1 si no se le dice lo contrario, y
       // entonces "Contraseña" (UTF-8) llega como "ContraseÃ±a" y la columna no
       // coincide. Se decide la codificacion mirando el propio archivo.
-      let wb = XLSX.read(buf, { cellDates: true })
-      if (/\.csv$/i.test(f.name)) {
-        const texto = new TextDecoder('utf-8', { fatal: false }).decode(buf)
-        const cp = texto.includes('\uFFFD') ? 1252 : 65001
-        wb = XLSX.read(buf, { cellDates: true, codepage: cp })
+      // CSV: se lee el texto tal cual, para no depender del formato gringo de la
+      // librería. XLSX: lo interpreta la librería, que sí distingue fechas reales.
+      const esCsv = /\.csv$/i.test(f.name)
+      let rows: any[] = []
+      if (esCsv) {
+        let texto = new TextDecoder('utf-8', { fatal: false }).decode(buf)
+        if (texto.includes('\uFFFD')) texto = new TextDecoder('windows-1252').decode(buf)
+        rows = leerCsv(texto)
+      } else {
+        const wb = XLSX.read(buf, { cellDates: false })
+        rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { raw: true })
       }
-      const rows: any[] = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]])
+
       if (rows.length === 0) { setMsg('El archivo no tiene filas.'); setBad(true); return }
 
       const payload = {
