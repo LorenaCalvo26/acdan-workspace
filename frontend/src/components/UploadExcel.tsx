@@ -229,8 +229,9 @@ export default function UploadExcel({ onDone, despacho }: { onDone: () => void; 
         if (r.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email))
           problemas.push(`Fila ${fila} · ${r.rfc}: el correo «${r.email}» no es válido`)
 
-        if (!r.fechaProgramada) problemas.push(`Fila ${fila} · ${r.rfc}: falta la fecha de la próxima corrida`)
-        else if (!/^\d{4}-\d{2}-\d{2}$/.test(r.fechaProgramada))
+        // Fecha vacía es válida: el sistema programa la primera corrida solo
+        // dentro de las próximas dos horas.
+        if (r.fechaProgramada && !/^\d{4}-\d{2}-\d{2}$/.test(r.fechaProgramada))
           problemas.push(`Fila ${fila} · ${r.rfc}: la fecha no se entiende (llegó «${r.fechaProgramada}»)`)
         else if (new Date(`${r.fechaProgramada}T23:59:59`) < new Date())
           problemas.push(`Fila ${fila} · ${r.rfc}: la fecha ${r.fechaProgramada} ya pasó`)
