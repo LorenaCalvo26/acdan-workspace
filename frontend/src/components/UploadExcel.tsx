@@ -18,9 +18,14 @@ function fechaISO(v: any): string {
     if (d) return `${d.y}-${dos(d.m)}-${dos(d.d)}`
   }
   const s = String(v).trim()
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s
-  const m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s)
-  if (m) return `${m[3]}-${dos(Number(m[2]))}-${dos(Number(m[1]))}`
+  // ISO, con o sin hora: "2026-12-03", "2026-12-03 00:00:00", "2026-12-03T00:00"
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10)
+  // dd/mm/aaaa con o sin hora, y año de dos dígitos
+  const m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:[\sT].*)?$/.exec(s)
+  if (m) {
+    const anio = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3])
+    return `${anio}-${dos(Number(m[2]))}-${dos(Number(m[1]))}`
+  }
   return s
 }
 
@@ -35,6 +40,10 @@ function horaHHMM(v: any): string {
     return `${dos(Math.floor(total / 60) % 24)}:${dos(total % 60)}`
   }
   const s = String(v).trim()
+  if (/^\d{4}-\d{2}-\d{2}[\sT]/.test(s)) {
+    const h = /[\sT](\d{1,2}):(\d{2})/.exec(s)
+    if (h) return `${dos(Number(h[1]))}:${h[2]}`
+  }
   const m = /^(\d{1,2}):(\d{2})/.exec(s)
   if (m) return `${dos(Number(m[1]))}:${m[2]}`
   return s

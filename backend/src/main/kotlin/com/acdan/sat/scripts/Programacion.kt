@@ -36,8 +36,15 @@ object Programacion {
     fun parseFechaHora(fecha: String, hora: String): Instant {
         val raw = fecha.trim()
         if (raw.isBlank()) throw IllegalArgumentException("FECHA_REQUERIDA")
-        val dia = runCatching { LocalDate.parse(raw) }
-            .getOrElse { throw IllegalArgumentException("FECHA_INVALIDA") }
+        // Se acepta ISO y también el formato dd/MM/aaaa que usa la gente en Excel.
+        val dia = runCatching { LocalDate.parse(raw) }.getOrElse {
+            val m = Regex("^(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})")
+                .find(raw.trim())
+                ?: throw IllegalArgumentException("FECHA_INVALIDA")
+            runCatching {
+                LocalDate.of(m.groupValues[3].toInt(), m.groupValues[2].toInt(), m.groupValues[1].toInt())
+            }.getOrElse { throw IllegalArgumentException("FECHA_INVALIDA") }
+        }
         val time = runCatching { LocalTime.parse(normalizarHora(hora), salidaHora) }
             .getOrElse { throw IllegalArgumentException("HORA_INVALIDA") }
         return dia.atTime(time).atZone(zona).toInstant()
