@@ -203,7 +203,7 @@ export default function UploadExcel({ onDone, despacho }: { onDone: () => void; 
             tipos: txt(r['tipodocs'] || '32d').split(/[;,]/).map((s: string) => s.trim()).filter(Boolean),
             frecuenciaDias: Number(txt(r['frecuenciadias']).replace(',', '.') || 25),
             fechaProgramada: fechaISO(r['fechaprogramada'] ?? r['fecha']),
-            horaProgramada: horaHHMM(r['horaprogramada'] ?? r['hora']),
+            horaProgramada: horaHHMM(r['horaprogramada'] ?? r['hora']) || '08:00',
             // La columna Despacho del archivo manda; si no viene, se usa el despacho elegido.
             despacho: txt(r['despacho']).toUpperCase() || (despacho?.rfc || '')
           }
