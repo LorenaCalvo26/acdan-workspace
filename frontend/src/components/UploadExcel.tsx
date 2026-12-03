@@ -210,6 +210,43 @@ export default function UploadExcel({ onDone, despacho }: { onDone: () => void; 
         })
       }
 
+      // Antes de enviar nada se revisa fila por fila: así el reporte sale al
+      // instante y no se guarda media cartera cuando hay un error de formato.
+      const problemas: string[] = []
+      const rfcsVistos = new Set<string>()
+      payload.rows.forEach((r: any, i: number) => {
+        const fila = i + 2
+        if (!r.rfc) problemas.push(`Fila ${fila}: falta el RFC`)
+        else if (!/^[A-ZÑ&]{3,4}\d{6}[A-Z0-9]{3}$/.test(r.rfc))
+          problemas.push(`Fila ${fila} · ${r.rfc}: el RFC no tiene formato válido`)
+        else if (rfcsVistos.has(r.rfc))
+          problemas.push(`Fila ${fila} · ${r.rfc}: está repetido en el archivo`)
+        else rfcsVistos.add(r.rfc)
+
+        if (!r.ciec) problemas.push(`Fila ${fila} · ${r.rfc || 'sin RFC'}: falta la contraseña del SAT`)
+        else if (r.ciec.length < 8) problemas.push(`Fila ${fila} · ${r.rfc}: la contraseña tiene menos de 8 caracteres`)
+
+        if (r.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r.email))
+          problemas.push(`Fila ${fila} · ${r.rfc}: el correo «${r.email}» no es válido`)
+
+        if (!r.fechaProgramada) problemas.push(`Fila ${fila} · ${r.rfc}: falta la fecha de la próxima corrida`)
+        else if (!/^\d{4}-\d{2}-\d{2}$/.test(r.fechaProgramada))
+          problemas.push(`Fila ${fila} · ${r.rfc}: la fecha no se entiende (llegó «${r.fechaProgramada}»)`)
+        else if (new Date(`${r.fechaProgramada}T23:59:59`) < new Date())
+          problemas.push(`Fila ${fila} · ${r.rfc}: la fecha ${r.fechaProgramada} ya pasó`)
+
+        if (!/^\d{2}:\d{2}$/.test(r.horaProgramada))
+          problemas.push(`Fila ${fila} · ${r.rfc}: la hora no se entiende (llegó «${r.horaProgramada || 'vacía'}»)`)
+      })
+
+      if (problemas.length > 0) {
+        setRes({ ok: 0, errores: problemas.length, detalle: problemas })
+        setMsg(`No se subió nada: ${problemas.length} problema(s) en el archivo. Corrígelos y vuelve a intentar.`)
+        setBad(true)
+        setLoading(false)
+        return
+      }
+
       // Se manda por lotes: la Lambda tiene 29 s y API Gateway 30 s, así que
       // una cartera grande en una sola petición se corta a la mitad.
       const LOTE = 8
@@ -357,6 +394,11 @@ export default function UploadExcel({ onDone, despacho }: { onDone: () => void; 
         <svg width="12" height="12" className="mt-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 118 0v3"/></svg>
         Las contraseñas del archivo se cifran al instante y el archivo no se guarda en el servidor.
       </p>
+
+      <div className="mt-3 rounded-xl border border-line bg-hueso/40 px-4 py-3 text-[11px] leading-relaxed text-marino/55">
+        <b className="text-marino/70">Las corridas salen en horas en punto.</b> Si pones 08:30, correrá a las 09:00.
+        La fecha y la hora van en <b className="text-marino/70">columnas separadas</b>; nunca en la misma celda.
+      </div>
     </div>
   )
 }
