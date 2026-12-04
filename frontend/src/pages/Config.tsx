@@ -163,6 +163,10 @@ type EventoBitacora = { usuario: string; accion: string; detalle: string; create
 export default function Config() {
   const { jwt, user } = useAuth()
   const [eventos, setEventos] = useState<EventoBitacora[]>([])
+  // Bitácora de correos: qué salió y a quién, por rango de días.
+  const [envios, setEnvios] = useState<any[]>([])
+  const [diasEnvios, setDiasEnvios] = useState(7)
+  const [resumenEnvios, setResumenEnvios] = useState<{ total: number; errores: number } | null>(null)
   // Ajuste de la carga masiva: a dónde llega la copia de los correos.
   const [copia, setCopia] = useState('')
   const [msgCopia, setMsgCopia] = useState('')
@@ -187,6 +191,16 @@ export default function Config() {
       .then((r: any) => setCopia(typeof r?.copiaEmail === 'string' ? r.copiaEmail : ''))
       .catch(() => { /* sin configurar */ })
   }, [jwt])
+
+  async function cargarEnvios(rango: number = diasEnvios) {
+    const r: any = await api('/envios', {
+      method: 'POST',
+      body: JSON.stringify({ token: jwt, dias: rango })
+    })
+    setEnvios(Array.isArray(r?.items) ? r.items : [])
+    setResumenEnvios({ total: r?.total ?? 0, errores: r?.errores ?? 0 })
+    setDiasEnvios(rango)
+  }
 
   async function guardarCopia() {
     const r: any = await api('/config/carga/guardar', {
@@ -410,6 +424,60 @@ export default function Config() {
                 </div>
               </div>
             ))}
+          </div>
+        </Seccion>
+      )}
+
+      {user?.rol === 'ADMIN' && (
+        <Seccion
+          titulo="Envíos"
+          desc="Qué correos salieron, a quién y con qué resultado. Sirve para comprobar si un aviso llegó"
+        >
+          <div className="px-6 pt-5 pb-2 flex items-center gap-2 flex-wrap">
+            {[1, 7, 30].map(d => (
+              <button
+                key={d}
+                onClick={() => cargarEnvios(d)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                  diasEnvios === d
+                    ? 'bg-marino text-white border-marino'
+                    : 'bg-white text-marino/60 border-line hover:border-marino/30'
+                }`}
+              >
+                {d === 1 ? 'Hoy' : `${d} días`}
+              </button>
+            ))}
+            {resumenEnvios && (
+              <span className="text-xs text-marino/45 ml-1">
+                {resumenEnvios.total} envío(s){resumenEnvios.errores > 0 ? ` · ${resumenEnvios.errores} con error` : ''}
+              </span>
+            )}
+          </div>
+          <div className="divide-y divide-line/60">
+            {envios.length === 0 ? (
+              <div className="px-6 py-6 text-sm text-marino/50">
+                Sin envíos registrados en este rango. Los correos empezaron a registrarse hoy.
+              </div>
+            ) : envios.map((e, i) => {
+              const cuando = fechaHoraMX(e.fecha)
+              return (
+                <div key={i} className="px-6 py-2.5 flex items-start gap-3">
+                  <span className={`mt-1 w-2 h-2 rounded-full shrink-0 ${e.ok ? 'bg-green-500' : 'bg-red-500'}`} />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm text-marino truncate">{e.asunto || '(sin asunto)'}</div>
+                    <div className="text-[11px] text-marino/55 truncate">
+                      {e.para}{e.rfc ? ` · ${e.rfc}` : ''}
+                      {e.copia ? ' · copia' : ''}
+                      {!e.ok && e.error ? ` · ${e.error}` : ''}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className="text-[11px] text-marino/60">{cuando.fecha}</div>
+                    <div className="text-[10px] text-marino/40">{cuando.hora}</div>
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </Seccion>
       )}

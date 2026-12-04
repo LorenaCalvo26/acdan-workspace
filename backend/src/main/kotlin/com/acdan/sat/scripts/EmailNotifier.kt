@@ -356,14 +356,14 @@ object EmailNotifier {
                 )
             )
 
-        enviar(emailCliente.trim(), asunto, cuerpo)
+        enviar(emailCliente.trim(), asunto, cuerpo, "bienvenida", rfc)
 
         // Copia idéntica al equipo: mismo asunto y mismo contenido que recibió
         // el contribuyente, para comprobar que el correo salió tal cual.
         if (copiaEmail.isNotBlank() && esEmail(copiaEmail) &&
             !copiaEmail.trim().equals(emailCliente.trim(), ignoreCase = true)
         ) {
-            enviar(copiaEmail.trim(), asunto, cuerpo)
+            enviar(copiaEmail.trim(), asunto, cuerpo, "bienvenida-copia", rfc, copia = true)
         }
     }
 
@@ -451,9 +451,17 @@ object EmailNotifier {
     /** Liga de ingreso al dashboard interno (/login). */
     fun ligaLogin() = appBase().trimEnd('/') + "/login"
 
-    private fun enviar(to: String, asunto: String, html: String) {
+    private fun enviar(
+        to: String,
+        asunto: String,
+        html: String,
+        tipo: String = "correo",
+        rfc: String = "",
+        copia: Boolean = false
+    ) {
         if (html.isBlank()) {
             println("[email] sin contenido para $to :: $asunto")
+            com.acdan.sat.scripts.EnvioLog.registrar(tipo, to, asunto, rfc, copia, false, "sin contenido")
             return
         }
         runCatching {
@@ -470,18 +478,27 @@ object EmailNotifier {
                 armado.send()
             }
             println("[email] enviado a $to :: $asunto")
+            com.acdan.sat.scripts.EnvioLog.registrar(tipo, to, asunto, rfc, copia, true)
         }.onFailure {
             println("[email] ERROR al enviar a $to :: ${it.message}")
+            com.acdan.sat.scripts.EnvioLog.registrar(tipo, to, asunto, rfc, copia, false, it.message.orEmpty())
         }
     }
 
     /** Abanico a los admins: uno por buzón para no exponer direcciones entre sí. */
-    private fun enviarATodos(destinatarios: List<String>, asunto: String, html: String) {
+    private fun enviarATodos(
+        destinatarios: List<String>,
+        asunto: String,
+        html: String,
+        tipo: String = "admin",
+        rfc: String = ""
+    ) {
         if (destinatarios.isEmpty()) {
             println("[email] SIN DESTINATARIOS ADMIN :: $asunto")
+            com.acdan.sat.scripts.EnvioLog.registrar(tipo, "(sin destinatarios)", asunto, rfc, false, false, "sin admins")
             return
         }
-        destinatarios.forEach { enviar(it, asunto, html) }
+        destinatarios.forEach { enviar(it, asunto, html, tipo, rfc) }
     }
 
     private fun nombreCorto(nombre: String): String {

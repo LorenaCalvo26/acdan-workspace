@@ -121,6 +121,7 @@ class ApiGatewayEntryPoint : RequestHandler<APIGatewayProxyRequestEvent, APIGate
             val res: ControllerResponse = when {
                 path == "/health" -> ControllerResponse(200, """{"status":"ok"}""")
                 path == "/api/v1/contact" && method == "POST" -> com.acdan.sat.controllers.ContactController.procesarContacto(bodyJson.fromJson<com.acdan.sat.schemas.ContactFormRequest>())
+                path == "/api/v1/envios" && method == "POST" -> com.acdan.sat.controllers.EnvioController.listar(bodyJson.fromJson<com.acdan.sat.controllers.EnviosRequest>())
                 path == "/api/v1/auditoria" && method == "GET" -> com.acdan.sat.controllers.AuditoriaController.listar(tokenBearer(request).orEmpty())
                 path == "/api/v1/stats" && method == "GET" -> DashboardController.stats()
                 path == "/api/v1/clientes/fallos" && method == "GET" -> ClienteController.fallosCredencial()
