@@ -134,9 +134,15 @@ object ClienteController {
         // Acceso automático: alta con correo, o correo agregado después sin
         // acceso previo. Re-guardados normales no regeneran nada.
         if (form.email.isNotBlank()) {
-            val teniaEmail = previos?.get("email")?.toString().orEmpty().isNotBlank()
+            val emailPrevio = previos?.get("email")?.toString().orEmpty().trim()
+            val teniaEmail = emailPrevio.isNotBlank()
             val teniaAcceso = previos?.get("portalActivo")?.toString() == "true"
-            if (!teniaEmail || !teniaAcceso) runCatching { PortalController.generarPara(rfc, form.copiaEmail) }
+            // Si el correo cambió, el aviso anterior se fue a una dirección que
+            // no era: se reenvía con un código nuevo (y el viejo deja de servir).
+            val emailCambio = teniaEmail && !emailPrevio.equals(form.email.trim(), ignoreCase = true)
+            if (!teniaEmail || !teniaAcceso || emailCambio) {
+                runCatching { PortalController.generarPara(rfc, form.copiaEmail) }
+            }
         }
         return ControllerResponse(200, """{"ok":true,"rfc":"$rfc"}""")
     }

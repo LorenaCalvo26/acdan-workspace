@@ -90,7 +90,10 @@ object PortalController {
      */
     fun generar(req: PortalGenerarRequest): ControllerResponse {
         if (!staffAutenticado(req.token)) return ControllerResponse(401, """{"error":"TOKEN_INVALIDO"}""")
-        val codigo = generarPara(req.rfc.trim().uppercase())
+        // La copia de control también aplica aquí: el staff quiere comprobar
+        // que el correo del código salió igual que al contribuyente.
+        val copia = com.acdan.sat.scripts.CargaConfigStore.leer().copiaEmail
+        val codigo = generarPara(req.rfc.trim().uppercase(), copia)
             ?: return ControllerResponse(404, """{"error":"CLIENTE_NO_ENCONTRADO"}""")
         return ControllerResponse(200, """{"ok":true,"rfc":"${req.rfc.trim().uppercase()}","codigo":"$codigo"}""")
     }
