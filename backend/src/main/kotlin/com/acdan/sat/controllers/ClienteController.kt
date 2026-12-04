@@ -124,7 +124,7 @@ object ClienteController {
             "proximoRun" to next,
             "cfdiMensual" to form.cfdiMensual.toString(),
             "despacho" to form.despacho.trim().uppercase(),
-            "cfdiDesde" to (previos?.get("cfdiDesde")?.toString() ?: java.time.YearMonth.now(com.acdan.sat.scripts.CfdiStore.zona).toString()),
+            "cfdiDesde" to (previos?.get("cfdiDesde")?.toString() ?: com.acdan.sat.scripts.CfdiStore.ultimoMesCerrado().toString()),
             "updatedAt" to now
         )
         listOf("portalCodigoHash", "portalSalt", "portalActivo", "portalUltimoAcceso").forEach { campo ->
