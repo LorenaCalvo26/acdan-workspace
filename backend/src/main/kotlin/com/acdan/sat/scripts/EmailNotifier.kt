@@ -367,6 +367,26 @@ object EmailNotifier {
         }
     }
 
+    /** Aviso al equipo: hay mensajes en la cola y ningún worker los está tomando. */
+    fun notificarColaAtorada(pendientes: Int) {
+        if (!activo()) return
+        enviarATodos(
+            adminEmails(),
+            "[ATENCIÓN Pilli] La cola quedó atorada con $pendientes mensaje(s)",
+            plantilla(
+                "admin-fallo.html",
+                marcas() + mapOf(
+                    "rfc" to "COLA",
+                    "nombre" to "Trabajos en espera",
+                    "error" to "Hay $pendientes trabajo(s) en la cola y ninguna tarea los está tomando. Se intentó encender un worker; si el aviso se repite, revisa ECS.",
+                    "fecha" to java.time.LocalDate.now().toString()
+                )
+            ),
+            "cola-atorada",
+            "COLA"
+        )
+    }
+
     /**
      * Aviso de vencimiento próximo (0 a 7 días): va al cliente tenga el sentido
      * que tenga, y al contador le llega de todos modos el dictamen.

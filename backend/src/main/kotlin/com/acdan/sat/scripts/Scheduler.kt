@@ -127,6 +127,11 @@ val schedulerTick: (Map<String, String>) -> ControllerResponse = {
     // En el servidor local/worker (ROLE=all) el propio worker ya está escuchando.
     if (encolados > 0) EcsScaler.ensureWorker()
 
+        // Red de seguridad: aunque este tick no haya encolado nada, si la cola
+        // tiene mensajes y no hay worker vivo, se enciende uno. Antes, un
+        // escalador confundido dejaba los mensajes huérfanos durante horas.
+        val colaPendiente = runCatching { EcsScaler.asegurarColaAtendida() }.getOrDefault(0)
+
     // Paquetes del mes: si una cartera ya terminó de operar, se avisa al despacho.
     // Una cartera por tick para no agotar el tiempo de la Lambda.
     val paquetes = runCatching { com.acdan.sat.scripts.PaqueteAutomatico.revisar(ultimoCerrado, maximo = 1) }
@@ -136,7 +141,13 @@ val schedulerTick: (Map<String, String>) -> ControllerResponse = {
     // rompió (llave vencida, tareas que no arrancan). Se avisa una vez al día.
     val aviso = runCatching { avisarBotDetenido(all, jobs, docsTable, now) }.getOrDefault(false)
 
-    ControllerResponse(200, """{"ok":true,"encolados":$encolados,"omitidos":$omitidos,"liberados":$liberados,"aviso":$aviso,"paquetes":"${paquetes.joinToString(",")}"}""")
+    // Si la cola sigue con mensajes y no hay worker, se avisa: es la señal
+    // de que algo impide arrancar las tareas.
+    if (colaPendiente > 0 && EcsScaler.workersVivos() == 0) {
+        runCatching { com.acdan.sat.scripts.EmailNotifier.notificarColaAtorada(colaPendiente) }
+    }
+
+    ControllerResponse(200, """{"ok":true,"encolados":$encolados,"omitidos":$omitidos,"liberados":$liberados,"cola":$colaPendiente,"aviso":$aviso,"paquetes":"${paquetes.joinToString(",")}"}""")
 }
 
 /**
