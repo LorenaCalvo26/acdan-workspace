@@ -718,9 +718,14 @@ val satBotJob: (SatBotRequest) -> ControllerResponse = bot@{ req ->
                             ligaPortal = EmailNotifier.ligaPortal(rfc)
                         )
 
+                        // El aviso de vencimiento solo tiene sentido con una opinión
+                        // positiva: se acerca la fecha de renovar. Con una negativa no
+                        // hay nada que "venza", hay algo que corregir, y ese correo no
+                        // debe llegarle nunca al contribuyente.
+                        val positiva = campos["sentido"].orEmpty().trim().equals("positivo", ignoreCase = true)
                         val emision = com.acdan.sat.controllers.DashboardController.parseFechaES(campos["fechaEmision"].orEmpty())
                         val dias = emision?.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), it.plusDays(30)) }
-                        if (dias != null && dias in 0..7) {
+                        if (positiva && dias != null && dias in 0..7) {
                             val vence = emision.plusDays(30)
                             val fmt = vence.dayOfMonth.toString().padStart(2, '0') + "/" +
                                 vence.monthValue.toString().padStart(2, '0') + "/" + vence.year

@@ -105,7 +105,7 @@ object EmailNotifier {
 
         // 1) Contribuyente: SOLO si es POSITIVO y tiene correo válido.
         if (positivo && emailCliente.isNotBlank() && esEmail(emailCliente)) {
-            val saludo = nombreCorto(nombreCliente)
+            val saludo = saludoPara(nombreCliente, rfc)
             enviar(
                 emailCliente.trim(),
                 "¡Buenas noticias, $saludo! Tu opinión fiscal está al corriente",
@@ -195,7 +195,7 @@ object EmailNotifier {
 
         // 1) Acuse de recibo de marca al prospecto
         if (email.isNotBlank() && esEmail(email)) {
-            val saludo = nombreCorto(nombre)
+            val saludo = saludoPara(nombre)
             enviar(
                 email.trim(),
                 "Hemos recibido tu mensaje — ACDAN Consultores",
@@ -334,7 +334,7 @@ object EmailNotifier {
             marca.logoUrl.isNotBlank() -> marca.logoUrl
             else -> pilliLogo
         }
-        val saludo = nombreCorto(nombreCliente)
+        val saludo = saludoPara(nombreCliente, rfc)
         val asunto = "Tu portal fiscal ya está activo, $saludo"
         val cuerpo = plantilla(
                 "cliente-bienvenida.html",
@@ -378,8 +378,9 @@ object EmailNotifier {
     }
 
     /**
-     * Aviso de vencimiento próximo (0 a 7 días): va al cliente tenga el sentido
-     * que tenga, y al contador le llega de todos modos el dictamen.
+     * Aviso de vencimiento próximo (0 a 7 días). Solo se manda cuando la
+     * opinión es positiva: avisa que hay que renovarla. Con una negativa no
+     * existe nada que vencer y el contribuyente no debe recibir ese correo.
      */
     fun notificarVencimiento(
         emailCliente: String,
@@ -390,7 +391,7 @@ object EmailNotifier {
     ) {
         if (!activo()) return
         if (emailCliente.isBlank() || !esEmail(emailCliente)) return
-        val saludo = nombreCorto(nombreCliente)
+        val saludo = saludoPara(nombreCliente, rfc)
         val cuando = when {
             dias <= 0 -> "Vence hoy"
             dias == 1L -> "Vence mañana"
@@ -423,7 +424,7 @@ object EmailNotifier {
     ) {
         if (!activo()) return
         if (emailDestino.isBlank() || !esEmail(emailDestino)) return
-        val saludo = nombreCorto(nombre)
+        val saludo = saludoPara(nombre)
         val rolTxt = rol.trim().uppercase().ifBlank { "OPERADOR" }
         val quePuedes = if (rolTxt == "ADMIN")
             "Como <strong>Admin</strong> puedes ver el dashboard, gestionar clientes y crear usuarios."
@@ -509,6 +510,33 @@ object EmailNotifier {
             return
         }
         destinatarios.forEach { enviar(it, asunto, html, tipo, rfc) }
+    }
+
+    /**
+     * Palabras que delatan a una empresa o institución. Con estas, saludar por
+     * el primer nombre queda absurdo: "¡Buenas noticias, Escuela!".
+     */
+    private val MARCAS_EMPRESA = listOf(
+        "SA DE CV", "S.A. DE C.V", "S DE RL", "S. DE R.L", "SAPI", "S.A.P.I", "SOFOM", " SC",
+        "ESCUELA", "COLEGIO", "ACADEMIA", "INSTITUTO", "UNIVERSIDAD", "GRUPO", "CORPORATIVO",
+        "EDITORIAL", "EDICIONES", "CONSULTORES", "SERVICIOS", "CONSTRUCTORA", "COMERCIALIZADORA",
+        "FUNDACION", "ASOCIACION", "GOBIERNO", "MUNICIPIO", "DESPACHO", "NOTARIA", "HOSPITAL"
+    )
+
+    /**
+     * Saludo para el correo.
+     *
+     * Persona física: su nombre de pila ("Juan").
+     * Persona moral o institución: "estimado contribuyente", que nunca queda
+     * mal y evita saludar a una escuela por su primer nombre.
+     */
+    private fun saludoPara(nombre: String, rfc: String = ""): String {
+        val limpio = nombre.trim()
+        if (limpio.isBlank()) return "estimado contribuyente"
+        val mayus = limpio.uppercase()
+        val esMoral = rfc.trim().length == 12 || MARCAS_EMPRESA.any { mayus.contains(it) }
+        if (esMoral) return "estimado contribuyente"
+        return nombreCorto(limpio)
     }
 
     private fun nombreCorto(nombre: String): String {
