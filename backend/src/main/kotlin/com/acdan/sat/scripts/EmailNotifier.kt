@@ -322,9 +322,7 @@ object EmailNotifier {
         rfc: String,
         codigo: String,
         ligaPortal: String,
-        marca: Marca = Marca(),
-        /** Copia idéntica para el equipo, para comprobar que sí salió. */
-        copiaEmail: String = ""
+        marca: Marca = Marca()
     ) {
         if (!activo()) return
         if (emailCliente.isBlank() || !esEmail(emailCliente)) return
@@ -357,14 +355,6 @@ object EmailNotifier {
             )
 
         enviar(emailCliente.trim(), asunto, cuerpo, "bienvenida", rfc)
-
-        // Copia idéntica al equipo: mismo asunto y mismo contenido que recibió
-        // el contribuyente, para comprobar que el correo salió tal cual.
-        if (copiaEmail.isNotBlank() && esEmail(copiaEmail) &&
-            !copiaEmail.trim().equals(emailCliente.trim(), ignoreCase = true)
-        ) {
-            enviar(copiaEmail.trim(), asunto, cuerpo, "bienvenida-copia", rfc, copia = true)
-        }
     }
 
     /** Aviso al equipo: hay mensajes en la cola y ningún worker los está tomando. */

@@ -167,9 +167,6 @@ export default function Config() {
   const [envios, setEnvios] = useState<any[]>([])
   const [diasEnvios, setDiasEnvios] = useState(7)
   const [resumenEnvios, setResumenEnvios] = useState<{ total: number; errores: number } | null>(null)
-  // Ajuste de la carga masiva: a dónde llega la copia de los correos.
-  const [copia, setCopia] = useState('')
-  const [msgCopia, setMsgCopia] = useState('')
   const [dia, setDia] = useState(4)
   const [reintentos, setReintentos] = useState(3)
   const [cargando, setCargando] = useState(true)
@@ -185,13 +182,7 @@ export default function Config() {
   return () => { vivo = false }
   }, [jwt])
 
-    useEffect(() => {
-    if (!jwt) return
-    api('/config/carga/leer', { method: 'POST', body: JSON.stringify({ token: jwt }) })
-      .then((r: any) => setCopia(typeof r?.copiaEmail === 'string' ? r.copiaEmail : ''))
-      .catch(() => { /* sin configurar */ })
-  }, [jwt])
-
+  
   async function cargarEnvios(rango: number = diasEnvios) {
     const r: any = await api('/envios', {
       method: 'POST',
@@ -202,15 +193,6 @@ export default function Config() {
     setDiasEnvios(rango)
   }
 
-  async function guardarCopia() {
-    const r: any = await api('/config/carga/guardar', {
-      method: 'POST',
-      body: JSON.stringify({ token: jwt, copiaEmail: copia })
-    })
-    setMsgCopia(r?.ok
-      ? 'Guardado: la copia de cada correo llegará a ese buzón.'
-      : (r?.error === 'EMAIL_INVALIDO' ? 'Ese correo no es válido.' : 'No se pudo guardar.'))
-  }
 
   useEffect(() => {
     if (!jwt) return
@@ -380,32 +362,6 @@ export default function Config() {
       </div>
 
       {user?.rol === 'ADMIN' && (
-        <Seccion
-          titulo="Carga masiva"
-          desc="Copia de control: cada correo de bienvenida también llega a este buzón, para comprobar que salió"
-        >
-          <div className="px-6 py-5 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-            <div>
-              <label className="label" htmlFor="copia-config">Enviar copia a</label>
-              <input
-                id="copia-config"
-                className="input"
-                type="email"
-                placeholder="equipo@acdanconsultores.com.mx"
-                value={copia}
-                onChange={e => { setCopia(e.target.value); setMsgCopia('') }}
-              />
-              <p className="text-[11px] text-marino/45 mt-1.5">
-                Déjalo vacío si no quieres copias. Se aplica a todas las cargas masivas.
-              </p>
-            </div>
-            <button className="btn-gold btn-sm" onClick={guardarCopia}>Guardar</button>
-          </div>
-          {msgCopia && <div className="px-6 pb-4 text-xs font-semibold text-marino/70">{msgCopia}</div>}
-        </Seccion>
-      )}
-
-      {user?.rol === 'ADMIN' && (
         <Seccion titulo="Bitácora" desc="Quién hizo cada cambio: altas, bajas, accesos y paquetes">
           <div className="divide-y divide-line/60">
             {eventos.length === 0 ? (
@@ -467,7 +423,6 @@ export default function Config() {
                     <div className="text-sm text-marino truncate">{e.asunto || '(sin asunto)'}</div>
                     <div className="text-[11px] text-marino/55 truncate">
                       {e.para}{e.rfc ? ` · ${e.rfc}` : ''}
-                      {e.copia ? ' · copia' : ''}
                       {!e.ok && e.error ? ` · ${e.error}` : ''}
                     </div>
                   </div>

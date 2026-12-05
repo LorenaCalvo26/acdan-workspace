@@ -141,7 +141,7 @@ object ClienteController {
             // no era: se reenvía con un código nuevo (y el viejo deja de servir).
             val emailCambio = teniaEmail && !emailPrevio.equals(form.email.trim(), ignoreCase = true)
             if (!teniaEmail || !teniaAcceso || emailCambio) {
-                runCatching { PortalController.generarPara(rfc, form.copiaEmail) }
+                runCatching { PortalController.generarPara(rfc) }
             }
         }
         return ControllerResponse(200, """{"ok":true,"rfc":"$rfc"}""")
@@ -192,9 +192,6 @@ object ClienteController {
         val ok = mutableListOf<String>()
         val errors = mutableListOf<String>()
         
-        // La copia de control sale de Configuración; la petición puede sobrescribirla.
-        val copia = payload.copiaEmail.ifBlank { com.acdan.sat.scripts.CargaConfigStore.leer().copiaEmail }
-
         payload.rows.forEachIndexed { i, row ->
             val norm = row.normalizado()
             val v = validate(norm, schema)
@@ -212,8 +209,7 @@ object ClienteController {
                     frecuenciaDias = norm.frecuenciaDias,
                     fechaProgramada = norm.fechaProgramada,
                     horaProgramada = norm.horaProgramada,
-                    despacho = norm.despacho,
-                    copiaEmail = copia
+                    despacho = norm.despacho
                 )
             )
             if (res.statusCode == 200) ok.add(row.rfc.uppercase())

@@ -90,16 +90,13 @@ object PortalController {
      */
     fun generar(req: PortalGenerarRequest): ControllerResponse {
         if (!staffAutenticado(req.token)) return ControllerResponse(401, """{"error":"TOKEN_INVALIDO"}""")
-        // La copia de control también aplica aquí: el staff quiere comprobar
-        // que el correo del código salió igual que al contribuyente.
-        val copia = com.acdan.sat.scripts.CargaConfigStore.leer().copiaEmail
-        val codigo = generarPara(req.rfc.trim().uppercase(), copia)
+        val codigo = generarPara(req.rfc.trim().uppercase())
             ?: return ControllerResponse(404, """{"error":"CLIENTE_NO_ENCONTRADO"}""")
         return ControllerResponse(200, """{"ok":true,"rfc":"${req.rfc.trim().uppercase()}","codigo":"$codigo"}""")
     }
 
     /** Genera el código sin pedir token (uso interno: alta automática). */
-    internal fun generarPara(rfc: String, copiaEmail: String = ""): String? {
+    internal fun generarPara(rfc: String): String? {
         val key = rfc.trim().uppercase()
         if (key.isBlank()) return null
         val item = runCatching { dynamo().getItem(clientesTable(), "pk", key) }.getOrNull()
@@ -134,8 +131,7 @@ object PortalController {
                 nombreCliente = item["nombre"]?.toString().orEmpty(),
                 rfc = key, codigo = codigo,
                 ligaPortal = com.acdan.sat.scripts.EmailNotifier.ligaPortal(key),
-                marca = marca,
-                copiaEmail = copiaEmail
+                marca = marca
             )
         }
         return codigo

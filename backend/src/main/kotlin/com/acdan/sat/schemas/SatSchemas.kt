@@ -36,7 +36,6 @@ data class ClienteForm(
     /** RFC del despacho al que pertenece la cartera; vacío = cliente individual. */
     val despacho: String = "",
     /** Copia de la bienvenida para el equipo (no se guarda en la base). */
-    val copiaEmail: String = ""
 ) {
     fun credencial(): String = if (ciec.isNotBlank()) ciec else password
     fun normalizado(): ClienteForm = copy(
@@ -85,7 +84,6 @@ data class BulkClienteRow(
 data class BulkUploadRequest(
     val rows: List<BulkClienteRow> = emptyList(),
     /** Correo opcional del equipo que recibe el resumen de la carga. */
-    val copiaEmail: String = ""
 )
 
 /**

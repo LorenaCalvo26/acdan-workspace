@@ -150,16 +150,6 @@ function normalizarFila(raw: any): Record<string, any> {
 /** Si se pasa `despacho`, todos los clientes del archivo quedan ligados a ese despacho. */
 export default function UploadExcel({ onDone, despacho }: { onDone: () => void; despacho?: { rfc: string; nombre: string } }) {
   const [msg, setMsg] = useState('')
-  // Copia de control: se configura una vez en Configuración y se usa siempre.
-  const [copia, setCopia] = useState<string | null>(null)
-
-  useEffect(() => {
-    let jwt = ''
-    try { jwt = (JSON.parse(localStorage.getItem('acdan-session') || '{}') || {}).jwt || '' } catch { /* sin sesion */ }
-    api('/config/carga/leer', { method: 'POST', body: JSON.stringify({ token: jwt }) })
-      .then((r: any) => setCopia(typeof r?.copiaEmail === 'string' ? r.copiaEmail : ''))
-      .catch(() => setCopia(''))
-  }, [])
   const [bad, setBad] = useState(false)
   const [loading, setLoading] = useState(false)
   const [arrastrando, setArrastrando] = useState(false)
@@ -261,7 +251,7 @@ export default function UploadExcel({ onDone, despacho }: { onDone: () => void; 
         // Un lote que falle no debe tumbar el resto: se anota y se sigue.
         let r: any = null
         try {
-          r = await api('/clientes/bulk', { method: 'POST', body: JSON.stringify({ rows: trozo, copiaEmail: (copia || '').trim() }) })
+          r = await api('/clientes/bulk', { method: 'POST', body: JSON.stringify({ rows: trozo }) })
         } catch {
           r = null
         }
@@ -336,19 +326,6 @@ export default function UploadExcel({ onDone, despacho }: { onDone: () => void; 
 
         <a className="inline-block text-xs text-dorado font-semibold hover:underline mt-1" href="/excel-template.csv" download>
           Descargar plantilla →
-        </a>
-      </div>
-
-      <div className="mt-3 rounded-xl border border-line bg-hueso/40 px-4 py-3">
-        <div className="text-xs text-marino/60">
-          {copia === null
-            ? 'Cargando la copia de control…'
-            : copia
-              ? <>Cada correo de bienvenida también llega a <b className="text-marino">{copia}</b></>
-              : <>Sin copia de control: los correos solo van al contribuyente.</>}
-        </div>
-        <a href="/config" className="text-[11px] text-dorado font-semibold hover:underline">
-          {copia ? 'Cambiar el correo de copia' : 'Configurar el correo de copia'} →
         </a>
       </div>
 
