@@ -219,6 +219,50 @@ object PortalController {
         return ControllerResponse(200, """{"ok":true}""")
     }
 
+    /**
+     * Define o cambia la contraseña de un cliente desde el panel.
+     *
+     * Antes, la única forma de poner una contraseña era entrar al portal como
+     * el cliente, lo que quemaba su código y dejaba al staff navegando dentro
+     * de su cuenta. Aquí se hace directo, queda en la bitácora y el código de
+     * acceso se anula: una sola llave por cliente.
+     */
+    fun definirPassword(req: com.acdan.sat.schemas.PortalDefinirPasswordRequest): ControllerResponse {
+        if (!staffAutenticado(req.token)) return ControllerResponse(401, """{"error":"TOKEN_INVALIDO"}""")
+        val rfc = req.rfc.trim().uppercase()
+        if (rfc.isBlank()) return ControllerResponse(400, """{"error":"RFC_REQUERIDO"}""")
+        val clave = req.password.orEmpty()
+        if (clave.length < 8) return ControllerResponse(400, """{"error":"PASSWORD_MIN_8"}""")
+        if (clave.equals(rfc, ignoreCase = true))
+            return ControllerResponse(400, """{"error":"PASSWORD_ES_RFC"}""")
+
+        val item = runCatching { dynamo().getItem(clientesTable(), "pk", rfc) }.getOrNull()
+            ?: return ControllerResponse(404, """{"error":"CLIENTE_NO_ENCONTRADO"}""")
+
+        val salt = UUID.randomUUID().toString()
+        val merged = item.toMutableMap()
+        merged["portalPasswordHash"] = AuthStore.sha256(clave + salt)
+        merged["portalPasswordSalt"] = salt
+        merged["portalPasswordDesde"] = Instant.now().toString()
+        // El código deja de servir: el cliente entra con la contraseña que le
+        // entregue su contador.
+        merged["portalCodigoHash"] = ""
+        merged["portalSalt"] = ""
+        merged["portalActivo"] = "true"
+        runCatching { dynamo().insertItem(clientesTable(), merged.mapValues { it.value.toString() }) }
+            .getOrElse { return ControllerResponse(500, """{"error":"ERROR_GUARDANDO"}""") }
+        limpiarIntentos(rfc)
+
+        val quien = runCatching { AuthStore.verificarJwt(req.token) }.getOrNull()
+            ?.get("email")?.toString().orEmpty()
+        com.acdan.sat.scripts.Auditoria.registrar(
+            quien = quien,
+            accion = "Contraseña del portal definida",
+            detalle = "$rfc ${item["nombre"]?.toString().orEmpty()}"
+        )
+        return ControllerResponse(200, """{"ok":true,"rfc":"$rfc"}""")
+    }
+
     /** Valida una sesión de cliente guardada (para abrir directo al resumen). */
     fun sesion(req: PortalTokenRequest): ControllerResponse {
         val rfc = rfcDeSesion(req.token) ?: return ControllerResponse(401, """{"error":"SESION_VENCIDA"}""")

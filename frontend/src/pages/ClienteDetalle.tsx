@@ -77,6 +77,9 @@ export default function ClienteDetalle() {
   const [codigo, setCodigo] = useState<string | null>(null)
   const [copiado, setCopiado] = useState<'codigo' | 'liga' | null>(null)
   const [portalMsg, setPortalMsg] = useState<{ txt: string; bad?: boolean } | null>(null)
+  // Contraseña que define el staff: reemplaza al código de acceso.
+  const [pwdAbierto, setPwdAbierto] = useState(false)
+  const [passwordNueva, setPasswordNueva] = useState('')
   const [portalBusy, setPortalBusy] = useState(false)
   const { jwt } = useAuth()
 
@@ -123,6 +126,36 @@ export default function ClienteDetalle() {
         setPortalMsg({ txt: 'Acceso del cliente revocado.' })
         await load()
       } else setPortalMsg({ txt: r?.error || 'No se pudo revocar.', bad: true })
+    } finally {
+      setPortalBusy(false)
+    }
+  }
+
+  async function definirPassword() {
+    if (!jwt || portalBusy) return
+    const clave = passwordNueva.trim()
+    if (clave.length < 8) { setPortalMsg({ txt: 'La contraseña debe tener al menos 8 caracteres.', bad: true }); return }
+    if (clave.toUpperCase() === RFC.toUpperCase()) { setPortalMsg({ txt: 'La contraseña no puede ser el RFC.', bad: true }); return }
+    const yaTiene = Boolean((c as any)?.portalPasswordDesde)
+    if (yaTiene && !confirm('Este cliente ya tiene contraseña. Al guardar, la anterior deja de funcionar y deberás entregarle la nueva. ¿Continuar?')) return
+    setPortalBusy(true); setPortalMsg(null)
+    try {
+      const r: any = await api('/portal/password/definir', {
+        method: 'POST',
+        body: JSON.stringify({ token: jwt, rfc: RFC, password: clave })
+      })
+      if (r?.ok) {
+        setPortalMsg({ txt: yaTiene ? 'Contraseña actualizada. Entrégasela al cliente.' : 'Contraseña definida. Entrégasela al cliente.' })
+        setPwdAbierto(false); setPasswordNueva(''); setCodigo(null)
+        await load()
+      } else {
+        const mapa: Record<string, string> = {
+          PASSWORD_MIN_8: 'La contraseña debe tener al menos 8 caracteres.',
+          PASSWORD_ES_RFC: 'La contraseña no puede ser el RFC.',
+          CLIENTE_NO_ENCONTRADO: 'Ese RFC no existe.'
+        }
+        setPortalMsg({ txt: mapa[r?.error] || r?.error || 'No se pudo guardar la contraseña.', bad: true })
+      }
     } finally {
       setPortalBusy(false)
     }
@@ -510,6 +543,49 @@ export default function ClienteDetalle() {
                   Genera un código de 8 caracteres para que el cliente vea su reporte. Regenerar invalida el anterior.
                 </p>
               )}
+
+              <div className="rounded-xl border border-line bg-hueso/40 px-4 py-3">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="text-xs text-marino/60">
+                    {(c as any)?.portalPasswordDesde
+                      ? <>Contraseña propia desde <b className="text-marino">{new Date((c as any).portalPasswordDesde).toLocaleDateString('es-MX')}</b></>
+                      : <b className="text-marino/70">Sin contraseña: el cliente todavía no ha entrado por su cuenta.</b>}
+                  </div>
+                  <button
+                    className="btn-ghost btn-sm"
+                    onClick={() => { setPwdAbierto(v => !v); setPortalMsg(null) }}
+                    disabled={portalBusy}
+                  >
+                    {(c as any)?.portalPasswordDesde ? 'Cambiar contraseña' : 'Definir contraseña'}
+                  </button>
+                </div>
+
+                {pwdAbierto && (
+                  <div className="mt-3 grid gap-2">
+                    <input
+                      className="input font-mono"
+                      type="text"
+                      placeholder="Contraseña para el cliente (mínimo 8)"
+                      value={passwordNueva}
+                      onChange={e => setPasswordNueva(e.target.value)}
+                      autoFocus
+                    />
+                    <p className="text-[11px] text-marino/50 leading-relaxed">
+                      {(c as any)?.portalPasswordDesde
+                        ? 'Al guardar, la contraseña anterior deja de funcionar y el código de acceso queda anulado.'
+                        : 'Al guardar, el cliente entra con esta contraseña y el código de acceso queda anulado.'}
+                    </p>
+                    <div className="flex gap-2">
+                      <button className="btn-gold btn-sm" onClick={definirPassword} disabled={portalBusy}>
+                        {portalBusy ? <><Spinner small /> Guardando…</> : 'Guardar contraseña'}
+                      </button>
+                      <button className="btn-ghost btn-sm" onClick={() => { setPwdAbierto(false); setPasswordNueva('') }}>
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div className="flex flex-wrap gap-2">
                 <button className="btn-gold btn-sm" onClick={generarCodigo} disabled={portalBusy}>

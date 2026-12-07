@@ -198,3 +198,9 @@ data class OperationResponse(
     val statusCode: Int,
     val message: String
 )
+
+data class PortalDefinirPasswordRequest(
+    val token: String = "",
+    val rfc: String = "",
+    val password: String = ""
+)

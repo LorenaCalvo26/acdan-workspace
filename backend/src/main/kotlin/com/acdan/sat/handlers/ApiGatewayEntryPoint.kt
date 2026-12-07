@@ -198,6 +198,7 @@ class ApiGatewayEntryPoint : RequestHandler<APIGatewayProxyRequestEvent, APIGate
                 path == "/api/v1/auth/password" && method == "POST" -> AuthController.cambiarPassword(bodyJson.fromJson<AuthChangePasswordRequest>())
                 path == "/api/v1/portal/codigo/generar" && method == "POST" -> PortalController.generar(bodyJson.fromJson<PortalGenerarRequest>())
                 path == "/api/v1/portal/codigo/revocar" && method == "POST" -> PortalController.revocar(bodyJson.fromJson<PortalGenerarRequest>())
+                path == "/api/v1/portal/password/definir" && method == "POST" -> PortalController.definirPassword(bodyJson.fromJson<com.acdan.sat.schemas.PortalDefinirPasswordRequest>())
                 path == "/api/v1/portal/password/crear" && method == "POST" -> PortalController.crearPassword(bodyJson.fromJson<com.acdan.sat.schemas.PortalPasswordRequest>())
                 path == "/api/v1/portal/entrar" && method == "POST" -> PortalController.entrar(bodyJson.fromJson<PortalEntrarRequest>())
                 path == "/api/v1/portal/sesion" && method == "POST" -> PortalController.sesion(bodyJson.fromJson<PortalTokenRequest>())
