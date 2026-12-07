@@ -8,6 +8,7 @@ import software.amazon.awssdk.services.ecs.model.AwsVpcConfiguration
 import software.amazon.awssdk.services.ecs.model.CapacityProviderStrategyItem
 import software.amazon.awssdk.services.ecs.model.DescribeTasksRequest
 import software.amazon.awssdk.services.ecs.model.DesiredStatus
+import software.amazon.awssdk.services.ecs.model.LaunchType
 import software.amazon.awssdk.services.ecs.model.ListTasksRequest
 import software.amazon.awssdk.services.ecs.model.NetworkConfiguration
 import software.amazon.awssdk.services.ecs.model.RunTaskRequest
@@ -100,7 +101,20 @@ object EcsScaler {
                 return@runCatching
             }
 
-            val respuesta = client().runTask(
+            val red = NetworkConfiguration.builder()
+                .awsvpcConfiguration(
+                    AwsVpcConfiguration.builder()
+                        .subnets(subnets)
+                        .securityGroups(securityGroups)
+                        .assignPublicIp(AssignPublicIp.ENABLED)
+                        .build()
+                )
+                .build()
+
+            // Primero Spot, que es tres veces más barato. Cuando AWS no tiene
+            // capacidad sobrante responde sin tareas: ahí se reintenta con
+            // Fargate normal, que cuesta centavos más pero siempre arranca.
+            var respuesta = client().runTask(
                 RunTaskRequest.builder()
                     .cluster(cluster())
                     .taskDefinition(taskDefinition())
@@ -111,19 +125,23 @@ object EcsScaler {
                             .weight(1)
                             .build()
                     )
-                    .networkConfiguration(
-                        NetworkConfiguration.builder()
-                            .awsvpcConfiguration(
-                                AwsVpcConfiguration.builder()
-                                    .subnets(subnets)
-                                    .securityGroups(securityGroups)
-                                    .assignPublicIp(AssignPublicIp.ENABLED)
-                                    .build()
-                            )
-                            .build()
-                    )
+                    .networkConfiguration(red)
                     .build()
             )
+
+            if (respuesta.tasks().isEmpty()) {
+                println("[ecs] sin capacidad Spot (${respuesta.failures()}); se reintenta con Fargate normal")
+                respuesta = client().runTask(
+                    RunTaskRequest.builder()
+                        .cluster(cluster())
+                        .taskDefinition(taskDefinition())
+                        .count(1)
+                        .launchType(LaunchType.FARGATE)
+                        .networkConfiguration(red)
+                        .build()
+                )
+            }
+
             println("[ecs] worker lanzado: ${respuesta.tasks().map { it.taskArn() }} failures=${respuesta.failures()}")
         }.onFailure {
             println("[ecs] no se pudo lanzar worker: ${it.message}")
