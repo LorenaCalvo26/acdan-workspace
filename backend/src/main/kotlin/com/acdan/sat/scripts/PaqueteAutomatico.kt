@@ -121,8 +121,15 @@ object PaqueteAutomatico {
         for ((despacho, miembros) in carteras) {
             if (enviados.size >= maximo) break
             // Sin credencial del SAT no puede correr: no bloquea el paquete.
-            val conCfdi = miembros.filter { it["cfdiMensual"]?.toString() != "false" && it["tieneCiec"]?.toString() != "false" }
-            if (conCfdi.isEmpty()) continue
+            val elegibles = miembros.filter { it["cfdiMensual"]?.toString() != "false" && it["tieneCiec"]?.toString() != "false" }
+            if (elegibles.isEmpty()) continue
+
+            // El SAT rechazó su contraseña: no tiene corrida y no la va a tener
+            // hasta que alguien la corrija. Si contara como "falta correr",
+            // bloquearía el paquete de toda la cartera para siempre y en
+            // silencio. Se excluye del candado y se reporta como pendiente.
+            val pendientesCredencial = elegibles.filter { it["requiereCredencial"]?.toString() == "true" }
+            val conCfdi = elegibles - pendientesCredencial.toSet()
             if (yaEnviado(despacho, periodo.toString())) continue
 
             // Interruptor por despacho: apagado = no se manda solo (los individuales siempre van).
@@ -168,6 +175,16 @@ object PaqueteAutomatico {
                 continue
             }
 
+            // Aviso para el correo: quién quedó fuera y por qué.
+            val avisoPendientes = if (pendientesCredencial.isEmpty()) "" else {
+                val detalle = pendientesCredencial.joinToString("<br/>") { c ->
+                    "· " + (c["rfc"]?.toString().orEmpty()) + " " + (c["nombre"]?.toString().orEmpty())
+                }
+                "<div style=\"font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#8B4A4A;background:#FBF3F3;border:1px solid #EED9D9;border-radius:10px;padding:12px 14px;margin-top:14px;text-align:left;\">" +
+                    "<b>Pendiente(s) por credencial del SAT:</b><br/>" + detalle +
+                    "<br/><span style=\"color:#9A7A7A;\">Corrige su contraseña y su paquete saldrá en la siguiente corrida.</span></div>"
+            }
+
             val r = runCatching { PaqueteDespacho.generar(despacho, periodo) }.getOrNull() ?: continue
             val (nombre, logo) = marcaDespacho(despacho)
             val caduca = LocalDate.now().plusDays(30).toString()
@@ -182,11 +199,18 @@ object PaqueteAutomatico {
                         archivos = r.archivos,
                         bytes = r.bytes,
                         liga = r.url,
-                        caduca = caduca
+                        caduca = caduca,
+                        pendientes = avisoPendientes
                     )
                 }
             }
             marcarEnviado(despacho, periodo.toString(), r)
+            if (pendientesCredencial.isNotEmpty()) {
+                val lista = pendientesCredencial.joinToString("; ") { c ->
+                    c["rfc"]?.toString().orEmpty() + " " + c["nombre"]?.toString().orEmpty()
+                }
+                println("[paquete] $despacho: enviado con ${pendientesCredencial.size} pendiente(s) por credencial: $lista")
+            }
             enviados.add(despacho)
         }
         return enviados

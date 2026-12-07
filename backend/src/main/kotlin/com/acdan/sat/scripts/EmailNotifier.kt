@@ -254,7 +254,9 @@ object EmailNotifier {
         bytes: Long,
         liga: String,
         caduca: String,
-        nota: String = ""
+        nota: String = "",
+        /** Clientes que quedaron fuera por credencial rechazada, para que se vea. */
+        pendientes: String = ""
     ) {
         if (!activo()) return
         if (para.isBlank() || !esEmail(para)) return
@@ -277,7 +279,8 @@ object EmailNotifier {
                     "tamano" to esc(tamano),
                     "liga" to liga,
                     "caduca" to esc(caduca),
-                    "nota" to nota
+                    "nota" to nota,
+                    "pendientes" to pendientes
                 )
             )
         )
