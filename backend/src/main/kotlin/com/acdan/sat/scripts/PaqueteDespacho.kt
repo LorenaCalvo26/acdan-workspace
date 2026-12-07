@@ -166,9 +166,14 @@ object PaqueteDespacho {
                             }.getOrDefault(emptyMap<String, Any>())
                             m
                         }
-                        val excel = CfdiExcel.generar(rfc, periodo, planos)
-                        zip.putNextEntry(ZipEntry("$rfc/$rfc-$periodo.xlsx"))
-                        zip.write(excel); zip.closeEntry(); archivos++
+                        // Dos archivos por RFC, como los usa el despacho:
+                        // emitidas y recibidas, cada uno con una pestaña por
+                        // tipo de comprobante (facturas, notas, pagos, nóminas).
+                        for (vistaArchivo in listOf("emitidas", "recibidas")) {
+                            val excel = CfdiExcel.generarVista(rfc, periodo, planos, vistaArchivo) ?: continue
+                            zip.putNextEntry(ZipEntry("$rfc/$rfc-$periodo-$vistaArchivo.xlsx"))
+                            zip.write(excel); zip.closeEntry(); archivos++
+                        }
 
                         for (item in items) {
                             val vista = item["vista"]?.toString() ?: continue
