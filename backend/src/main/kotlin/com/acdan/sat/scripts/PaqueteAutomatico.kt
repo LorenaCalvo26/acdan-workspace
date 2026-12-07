@@ -51,6 +51,9 @@ object PaqueteAutomatico {
         }
     }
 
+    /** Marca pública, para el trabajo que arma el paquete en el worker. */
+    fun marcarEnviadoPublico(despacho: String, periodo: String, r: PaqueteDespacho.Resultado) = marcarEnviado(despacho, periodo, r)
+
     private fun marcarEnviado(despacho: String, periodo: String, r: PaqueteDespacho.Resultado) {
         runCatching {
             dynamo().insertItem(

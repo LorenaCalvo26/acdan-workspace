@@ -126,6 +126,15 @@ export default function Despachos() {
         body: JSON.stringify({ token: jwt, rfc: paquete.rfc, periodo: mesPaquete }),
       })
       if (!r?.ok) throw new Error(r?.detalle || r?.error || 'No se pudo armar el paquete')
+      // El paquete se arma en el servidor de trabajo (puede tardar minutos si la
+      // cartera es grande): aquí solo se confirma que quedó en cola.
+      if (r?.status === 'queued') {
+        setMsg({
+          tipo: 'ok',
+          txt: `Se está armando el paquete de ${r.periodo}. Cuando esté listo, el correo con la liga llegará a quien corresponde.`
+        })
+        return
+      }
       setResultado(r)
       setMsg({ tipo: 'ok', txt: `Paquete de ${r.periodo} listo: ${r.cliente} cliente(s), ${r.archivos} archivo(s)` })
     } catch (e: any) { setMsg({ tipo: 'error', txt: e?.message || 'No se pudo armar el paquete' }) }

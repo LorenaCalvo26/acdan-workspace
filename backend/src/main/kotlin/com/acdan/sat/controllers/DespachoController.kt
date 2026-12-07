@@ -1,5 +1,9 @@
 package com.acdan.sat.controllers
 
+import com.acdan.sat.scripts.paqueteJob
+import com.koupper.orchestrator.asJob
+import com.koupper.orchestrator.dispatchToQueue
+
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.acdan.sat.schemas.RFC_REGEX
 import com.koupper.container.app
@@ -131,6 +135,14 @@ object DespachoController {
     }
 
     /** Arma el paquete del mes de toda la cartera y devuelve la liga de descarga. */
+    /**
+     * Encola el paquete mensual de una cartera.
+     *
+     * El ZIP se arma en el worker, no aquí: la Lambda de la API tiene 30
+     * segundos y una cartera con miles de CFDI no cabe. La API solo encola y
+     * responde con el identificador del trabajo; el correo con la liga sale
+     * cuando el worker termina.
+     */
     fun paquete(req: PaqueteDespachoRequest): ControllerResponse {
         val sesion = runCatching { com.acdan.sat.scripts.AuthStore.verificarJwt(req.token) }.getOrNull()
             ?: return ControllerResponse(401, """{"error":"TOKEN_INVALIDO"}""")
@@ -146,59 +158,31 @@ object DespachoController {
             else runCatching { java.time.YearMonth.parse(req.periodo) }.getOrNull()
             ?: return ControllerResponse(400, """{"error":"PERIODO_INVALIDO"}""")
 
-        val r = runCatching { com.acdan.sat.scripts.PaqueteDespacho.generar(rfc, periodo) }.getOrNull()
-            ?: return ControllerResponse(404, """{"error":"SIN_CFDI","detalle":"El despacho no tiene clientes con CFDI de ese mes."}""")
-
-        // A quien se le avisa: al despacho, o a los admins si es la cartera individual.
-        val esIndividuales = rfc == com.acdan.sat.scripts.PaqueteDespacho.CLAVE_INDIVIDUALES
-        val usuariosTabla = env("ACDAN_USERS", required = false, default = "ACDAN_USERS")
-        val destinatarios: List<String> = if (esIndividuales) {
-            runCatching { dynamo().scanItems(usuariosTabla) }.getOrDefault(emptyList())
-                .filter { it["rol"]?.toString() == "ADMIN" && it["status"]?.toString() != "inactive" }
-                .mapNotNull { it["email"]?.toString()?.takeIf { e -> e.isNotBlank() } }
-        } else {
-            listOf(runCatching { dynamo().getItem(tabla(), "pk", rfc) }.getOrNull()?.get("email")?.toString().orEmpty())
-                .filter { it.isNotBlank() }
+        val jobId = java.util.UUID.randomUUID().toString()
+        val tablaJobs = env("ACDAN_JOBS", required = false, default = "ACDAN_JOBS")
+        runCatching {
+            dynamo().insertItem(tablaJobs, mapOf(
+                "pk" to jobId, "jobId" to jobId, "rfc" to "PAQUETE",
+                "tipos" to "paquete", "status" to "queued", "periodo" to periodo.toString(),
+                "despacho" to rfc, "updatedAt" to java.time.Instant.now().toString()
+            ))
         }
 
-        val despachoItem = if (esIndividuales) null else runCatching { dynamo().getItem(tabla(), "pk", rfc) }.getOrNull()
-        val nombreMarca = if (esIndividuales) "ACDAN Consultores" else despachoItem?.get("nombre")?.toString().orEmpty()
-        // ACDAN es la cartera de individuales: manda el avatar del admin y, si no
-        // tiene, el logo fijo de ACDAN.
-        val logoMarca = if (esIndividuales) {
-            val avatar = runCatching { dynamo().scanItems(usuariosTabla) }.getOrDefault(emptyList())
-                .firstOrNull { it["rol"]?.toString() == "ADMIN" && !it["avatarUrl"]?.toString().isNullOrBlank() }
-                ?.get("avatarUrl")?.toString()
-            // Si el archivo ya no está (por ejemplo, lo borró un despliegue), no
-            // se manda un logo roto: se usa el de ACDAN.
-            if (!avatar.isNullOrBlank() && com.acdan.sat.scripts.BrandingStore.urlViva(avatar)) avatar
-            else env("ACDAN_LOGO_URL", required = false, default = "").ifBlank {
-                env("BRAND_LOGO_URL", required = false, default = "")
+        val trabajo = com.acdan.sat.scripts.PaqueteJobRequest(jobId, rfc, periodo.toString(), req.enviar)
+        runCatching { ::paqueteJob.asJob(trabajo).dispatchToQueue() }.getOrElse { e ->
+            val detalle = (e.message ?: e.javaClass.simpleName).take(200)
+            runCatching {
+                dynamo().insertItem(tablaJobs, mapOf(
+                    "pk" to jobId, "jobId" to jobId, "rfc" to "PAQUETE", "tipos" to "paquete",
+                    "status" to "error", "error" to "No se pudo encolar: $detalle",
+                    "updatedAt" to java.time.Instant.now().toString()
+                ))
             }
-        } else {
-            despachoItem?.get("logoUrl")?.toString().orEmpty()
+            return ControllerResponse(500, """{"error":"QUEUE_FAILED","detalle":"$detalle"}""")
         }
-        val caduca = java.time.LocalDate.now().plusDays(30).toString()
-        var enviados = 0
-        if (req.enviar) {
-            for (para in destinatarios.distinct()) {
-                runCatching {
-                    com.acdan.sat.scripts.EmailNotifier.notificarPaquete(
-                        para = para,
-                        nombreDespacho = nombreMarca,
-                        logoDespacho = logoMarca,
-                        periodo = periodo,
-                        clientes = r.cliente,
-                        archivos = r.archivos,
-                        bytes = r.bytes,
-                        liga = r.url,
-                        caduca = caduca
-                    )
-                }.onSuccess { enviados++ }
-            }
-        }
+        runCatching { com.acdan.sat.scripts.EcsScaler.ensureWorker() }
 
-        return ControllerResponse(200, """{"ok":true,"despacho":"${r.despacho}","periodo":"${r.periodo}","cliente":${r.cliente},"archivos":${r.archivos},"bytes":${r.bytes},"url":"${r.url}","enviados":$enviados}""")
+        return ControllerResponse(202, """{"ok":true,"jobId":"$jobId","status":"queued","periodo":"$periodo"}""")
     }
 
     fun eliminar(rfc: String): ControllerResponse {
