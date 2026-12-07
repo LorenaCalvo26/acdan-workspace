@@ -127,7 +127,14 @@ object ClienteController {
             "cfdiDesde" to (previos?.get("cfdiDesde")?.toString() ?: com.acdan.sat.scripts.CfdiStore.ultimoMesCerrado().toString()),
             "updatedAt" to now
         )
-        listOf("portalCodigoHash", "portalSalt", "portalActivo", "portalUltimoAcceso").forEach { campo ->
+        // Se conserva tal cual el acceso que ya tenía el cliente. Antes se
+        // copiaban solo el código y el salt, y la CONTRASEÑA se perdía en cada
+        // guardado: el cliente quedaba sin contraseña y sin código, sin forma
+        // de entrar y sin que nadie lo notara.
+        listOf(
+            "portalCodigoHash", "portalSalt", "portalActivo", "portalUltimoAcceso",
+            "portalPasswordHash", "portalPasswordSalt", "portalPasswordDesde"
+        ).forEach { campo ->
             previos?.get(campo)?.toString()?.takeIf { it.isNotBlank() }?.let { item[campo] = it }
         }
         dynamo().insertItem(clientesTable(), item)
@@ -140,7 +147,10 @@ object ClienteController {
             // Si el correo cambió, el aviso anterior se fue a una dirección que
             // no era: se reenvía con un código nuevo (y el viejo deja de servir).
             val emailCambio = teniaEmail && !emailPrevio.equals(form.email.trim(), ignoreCase = true)
-            if (!teniaEmail || !teniaAcceso || emailCambio) {
+            val tienePassword = !previos?.get("portalPasswordHash")?.toString().isNullOrBlank()
+            // Con contraseña propia no se toca su llave: solo se reenvía acceso
+            // cuando de verdad le falta.
+            if (!tienePassword && (!teniaEmail || !teniaAcceso || emailCambio)) {
                 runCatching { PortalController.generarPara(rfc) }
             }
         }
