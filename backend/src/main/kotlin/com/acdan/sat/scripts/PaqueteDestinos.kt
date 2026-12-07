@@ -17,9 +17,9 @@ object PaqueteDestinos {
 
     fun para(despacho: String): List<String> =
         if (despacho == PaqueteDespacho.CLAVE_INDIVIDUALES) {
-            runCatching { dynamo().scanItems(usuariosTable()) }.getOrDefault(emptyList())
-                .filter { it["rol"]?.toString() == "ADMIN" && it["status"]?.toString() != "inactive" }
-                .mapNotNull { it["email"]?.toString()?.takeIf { e -> e.isNotBlank() } }
+            // Misma lista que los avisos: incluye el correo del responsable,
+            // no solo las cuentas de login del panel.
+            EmailNotifier.destinatariosAdmin()
         } else {
             runCatching { dynamo().getItem(despachosTable(), "pk", despacho) }.getOrNull()
                 ?.get("email")?.toString()?.takeIf { it.isNotBlank() }?.let { listOf(it) }.orEmpty()

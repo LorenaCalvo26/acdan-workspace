@@ -38,6 +38,16 @@ object EmailNotifier {
     private fun adminEmail() = env("CONTACT_ADMIN_EMAIL", required = false, default = "contador@acdanconsultores.mx")
 
     /** Buzones admin reales: ADMIN activos de ACDAN_USERS + buzón de respaldo (sin duplicados). */
+    /**
+     * Buzones que deben recibir los avisos del sistema: el correo fijo del
+     * responsable (CONTACT_ADMIN_EMAIL) más los usuarios ADMIN activos.
+     *
+     * Se expone para que el paquete mensual use exactamente la misma lista: la
+     * cuenta de login (admin@acdan.mx) no es un buzón real y no debe ser la
+     * única destinataria.
+     */
+    fun destinatariosAdmin(): List<String> = adminEmails()
+
     private fun adminEmails(): List<String> {
         val fijos = adminEmail().trim().lowercase().takeIf { esEmail(it) }?.let { listOf(it) } ?: emptyList()
         val deTabla = runCatching {
