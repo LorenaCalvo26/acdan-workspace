@@ -41,34 +41,6 @@ export default function Login() {
           <div className="font-pilli font-extrabold text-2xl mt-3 leading-none text-marino">
             Pilli <span className="text-dorado">Contable</span>
           </div>
-          <div className="text-xs text-marino/50 mt-1">
-            <a
-              className="hover:text-marino transition-colors"
-              href="https://acdanconsultores.com.mx"
-              target="_blank"
-              rel="noreferrer"
-            >
-              ACDAN Consultores
-            </a>{' '}
-            ·{' '}
-            <a className="hover:text-marino transition-colors" href={`mailto:${CONTACTO.email}`}>{CONTACTO.email}</a>
-          </div>
-          <div className="text-[11px] text-marino/35 mt-0.5">
-            <a className="hover:text-marino transition-colors" href={waLink()} target="_blank" rel="noreferrer">WhatsApp {CONTACTO.telefonoVisible}</a>
-          </div>
-          <div className="flex items-center justify-center gap-1.5 mt-3 text-[11px] text-marino/35">
-            <span>Powered by</span>
-            <a
-              href="https://igly.mx"
-              target="_blank"
-              rel="noreferrer"
-              className="opacity-70 hover:opacity-100 transition-opacity"
-              aria-label="Igly Technologies"
-            >
-              <img src="/igly.svg" alt="Igly" className="h-3.5 w-auto" />
-            </a>
-            <span>· México</span>
-          </div>
         </div>
 
         <div className="relative isolate">
@@ -102,6 +74,49 @@ export default function Login() {
         </form>
         </div>
       </div>
+      <footer className="w-full max-w-2xl mx-auto mt-8 pt-5 border-t border-line/70 text-center">
+        <div className="flex flex-col items-center gap-0.5 text-xs text-marino/50 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-2.5 sm:gap-y-1">
+          <a
+            className="whitespace-nowrap hover:text-marino transition-colors"
+            href="https://acdanconsultores.com.mx"
+            target="_blank"
+            rel="noreferrer"
+          >
+            ACDAN Consultores
+          </a>
+          <span className="hidden sm:inline text-marino/25">·</span>
+          <a
+            className="whitespace-nowrap hover:text-marino transition-colors"
+            href={`mailto:${CONTACTO.email}`}
+          >
+            {CONTACTO.email}
+          </a>
+          <span className="hidden sm:inline text-marino/25">·</span>
+          <a
+            className="whitespace-nowrap hover:text-marino transition-colors"
+            href={waLink()}
+            target="_blank"
+            rel="noreferrer"
+          >
+            WhatsApp {CONTACTO.telefonoVisible}
+          </a>
+        </div>
+
+        <div className="flex items-center justify-center gap-1.5 mt-2 text-[11px] text-marino/35">
+          <span>Powered by</span>
+          <a
+            href="https://igly.mx"
+            target="_blank"
+            rel="noreferrer"
+            className="opacity-70 hover:opacity-100 transition-opacity"
+            aria-label="Igly Technologies"
+          >
+            <img src="/igly.svg" alt="Igly" className="h-5 w-auto" />
+          </a>
+          <span>· México</span>
+        </div>
+      </footer>
+
     </div>
   )
 }

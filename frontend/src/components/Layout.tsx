@@ -142,7 +142,7 @@ export default function Layout() {
                 className="opacity-70 hover:opacity-100 transition-opacity"
                 aria-label="Igly Technologies"
               >
-                <img src="/igly.svg" alt="Igly" className="h-3 w-auto" />
+                <img src="/igly.svg" alt="Igly" className="h-[18px] w-auto" />
               </a>
               · México
             </span>

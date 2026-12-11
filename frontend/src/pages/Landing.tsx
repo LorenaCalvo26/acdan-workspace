@@ -152,7 +152,7 @@ export default function Landing() {
               className="opacity-70 hover:opacity-100 transition-opacity"
               aria-label="Igly Technologies"
             >
-              <img src="/igly.svg" alt="Igly" className="h-3.5 w-auto" />
+              <img src="/igly.svg" alt="Igly" className="h-5 w-auto" />
             </a>
             <span>· México</span>
           </div>
