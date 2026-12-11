@@ -42,11 +42,32 @@ export default function Login() {
             Pilli <span className="text-dorado">Contable</span>
           </div>
           <div className="text-xs text-marino/50 mt-1">
-            ACDAN Consultores ·{' '}
+            <a
+              className="hover:text-marino transition-colors"
+              href="https://acdanconsultores.com.mx"
+              target="_blank"
+              rel="noreferrer"
+            >
+              ACDAN Consultores
+            </a>{' '}
+            ·{' '}
             <a className="hover:text-marino transition-colors" href={`mailto:${CONTACTO.email}`}>{CONTACTO.email}</a>
           </div>
           <div className="text-[11px] text-marino/35 mt-0.5">
             <a className="hover:text-marino transition-colors" href={waLink()} target="_blank" rel="noreferrer">WhatsApp {CONTACTO.telefonoVisible}</a>
+          </div>
+          <div className="flex items-center justify-center gap-1.5 mt-3 text-[11px] text-marino/35">
+            <span>Powered by</span>
+            <a
+              href="https://igly.mx"
+              target="_blank"
+              rel="noreferrer"
+              className="opacity-70 hover:opacity-100 transition-opacity"
+              aria-label="Igly Technologies"
+            >
+              <img src="/igly.svg" alt="Igly" className="h-3.5 w-auto" />
+            </a>
+            <span>· México</span>
           </div>
         </div>
 

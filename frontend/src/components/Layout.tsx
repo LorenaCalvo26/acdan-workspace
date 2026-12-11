@@ -123,7 +123,30 @@ export default function Layout() {
 
       <footer className="border-t border-line py-4">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-xs text-marino/40">
-          <span>ACDAN Consultores · Clarity Fiscal</span>
+          <span className="flex items-center gap-2 flex-wrap">
+            <a
+              className="hover:text-marino transition-colors"
+              href="https://acdanconsultores.com.mx"
+              target="_blank"
+              rel="noreferrer"
+            >
+              ACDAN Consultores · Clarity Fiscal
+            </a>
+            <span className="text-marino/25">·</span>
+            <span className="flex items-center gap-1 text-[11px]">
+              Powered by
+              <a
+                href="https://igly.mx"
+                target="_blank"
+                rel="noreferrer"
+                className="opacity-70 hover:opacity-100 transition-opacity"
+                aria-label="Igly Technologies"
+              >
+                <img src="/igly.svg" alt="Igly" className="h-3 w-auto" />
+              </a>
+              · México
+            </span>
+          </span>
           <span>Las contraseñas se guardan cifradas y nunca salen del servidor</span>
         </div>
       </footer>

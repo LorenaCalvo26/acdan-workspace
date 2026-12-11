@@ -68,7 +68,15 @@ export default function Landing() {
             </p>
           )}
           <p className="text-[11px] text-marino/40 mt-5">
-            Un producto de <span className="font-semibold text-marino/60">ACDAN Consultores</span>
+            Un producto de{' '}
+            <a
+              className="font-semibold text-marino/60 hover:text-marino transition-colors"
+              href="https://acdanconsultores.com.mx"
+              target="_blank"
+              rel="noreferrer"
+            >
+              ACDAN Consultores
+            </a>
           </p>
         </section>
 
@@ -116,16 +124,38 @@ export default function Landing() {
         </section>
       </main>
 
-      <footer className="border-t border-line py-4">
-        <div className="max-w-3xl mx-auto px-6 flex items-center justify-between text-xs text-marino/40">
+      <footer className="border-t border-line py-5">
+        <div className="max-w-3xl mx-auto px-6 flex flex-col gap-1.5 text-xs text-marino/40">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
           <span className="flex items-center gap-3 flex-wrap">
-            <span>ACDAN Consultores · Clarity Fiscal</span>
+            <a
+              className="hover:text-marino transition-colors"
+              href="https://acdanconsultores.com.mx"
+              target="_blank"
+              rel="noreferrer"
+            >
+              ACDAN Consultores · Clarity Fiscal
+            </a>
             <a className="hover:text-marino transition-colors" href={`mailto:${CONTACTO.email}`}>{CONTACTO.email}</a>
             <a className="hover:text-marino transition-colors" href={waLink('Hola, quiero información de Pilli: https://acdanconsultores.com.mx')} target="_blank" rel="noreferrer">
               WhatsApp {CONTACTO.telefonoVisible}
             </a>
           </span>
           <span className="font-pilli font-bold">Pilli Contable</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px] text-marino/35">
+            <span>Powered by</span>
+            <a
+              href="https://igly.mx"
+              target="_blank"
+              rel="noreferrer"
+              className="opacity-70 hover:opacity-100 transition-opacity"
+              aria-label="Igly Technologies"
+            >
+              <img src="/igly.svg" alt="Igly" className="h-3.5 w-auto" />
+            </a>
+            <span>· México</span>
+          </div>
         </div>
       </footer>
     </div>
