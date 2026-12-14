@@ -143,18 +143,24 @@ export default function Landing() {
           </span>
           <span className="font-pilli font-bold">Pilli Contable</span>
           </div>
-          <div className="flex items-center gap-1.5 text-[11px] text-marino/35">
-            <span>Powered by</span>
-            <a
-              href="https://igly.mx"
-              target="_blank"
-              rel="noreferrer"
-              className="opacity-70 hover:opacity-100 transition-opacity"
-              aria-label="Igly Technologies"
-            >
-              <img src="/igly.svg" alt="Igly" className="h-5 w-auto" />
-            </a>
-            <span>· México</span>
+          <div className="flex items-center justify-center gap-3 flex-wrap text-[11px] text-marino/35">
+            <Link to="/privacidad" className="hover:text-marino transition-colors">
+              Aviso de privacidad
+            </Link>
+            <span>·</span>
+            <span className="flex items-center gap-1.5">
+              Powered by
+              <a
+                href="https://igly.mx"
+                target="_blank"
+                rel="noreferrer"
+                className="opacity-70 hover:opacity-100 transition-opacity"
+                aria-label="Igly Technologies"
+              >
+                <img src="/igly.svg" alt="Igly" className="h-5 w-auto" />
+              </a>
+              · México
+            </span>
           </div>
         </div>
       </footer>
