@@ -9,6 +9,7 @@ const NAV = [
   { to: '/despachos', label: 'Despachos' },
   { to: '/config', label: 'Configuración' },
   { to: '/usuarios', label: 'Usuarios', admin: true },
+  { to: '/prospectos', label: 'Prospectos', admin: true },
   { to: '/cuenta', label: 'Mi cuenta' }
 ]
 

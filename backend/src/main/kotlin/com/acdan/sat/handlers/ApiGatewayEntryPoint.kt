@@ -121,6 +121,11 @@ class ApiGatewayEntryPoint : RequestHandler<APIGatewayProxyRequestEvent, APIGate
             val res: ControllerResponse = when {
                 path == "/health" -> ControllerResponse(200, """{"status":"ok"}""")
                 path == "/api/v1/contact" && method == "POST" -> com.acdan.sat.controllers.ContactController.procesarContacto(bodyJson.fromJson<com.acdan.sat.schemas.ContactFormRequest>())
+                path == "/api/v1/prospectos/listar" && method == "POST" -> com.acdan.sat.controllers.ProspectoController.listar(bodyJson.fromJson<com.acdan.sat.controllers.ProspectoRequest>())
+                path == "/api/v1/prospectos/guardar" && method == "POST" -> com.acdan.sat.controllers.ProspectoController.guardar(bodyJson.fromJson<com.acdan.sat.controllers.ProspectoRequest>())
+                path == "/api/v1/prospectos/bulk" && method == "POST" -> com.acdan.sat.controllers.ProspectoController.bulk(bodyJson.fromJson<com.acdan.sat.controllers.ProspectosBulkRequest>())
+                path == "/api/v1/prospectos/reenviar" && method == "POST" -> com.acdan.sat.controllers.ProspectoController.reenviar(bodyJson.fromJson<com.acdan.sat.controllers.ProspectoRequest>())
+                path == "/api/v1/prospectos/baja" && method == "POST" -> com.acdan.sat.controllers.ProspectoController.baja(bodyJson.fromJson<com.acdan.sat.controllers.ProspectoBajaRequest>())
                 path == "/api/v1/envios" && method == "POST" -> com.acdan.sat.controllers.EnvioController.listar(bodyJson.fromJson<com.acdan.sat.controllers.EnviosRequest>())
                 path == "/api/v1/auditoria" && method == "GET" -> com.acdan.sat.controllers.AuditoriaController.listar(tokenBearer(request).orEmpty())
                 path == "/api/v1/stats" && method == "GET" -> DashboardController.stats()
@@ -233,6 +238,9 @@ class ApiGatewayEntryPoint : RequestHandler<APIGatewayProxyRequestEvent, APIGate
         if (path == "/api/v1/auth/login" && method.equals("POST", ignoreCase = true)) return true
         // El portal valida su propio JWT CLIENTE desde el cuerpo de la petición.
         if (path.startsWith("/api/v1/portal/")) return true
+
+        // La baja de un prospecto llega desde la liga del correo: el token es el secreto.
+        if (path == "/api/v1/prospectos/baja" && method.equals("POST", ignoreCase = true)) return true
 
         return false
     }
