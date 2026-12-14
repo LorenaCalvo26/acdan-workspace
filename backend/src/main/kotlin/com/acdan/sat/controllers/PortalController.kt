@@ -168,7 +168,7 @@ object PortalController {
         // Dos formas de entrar: con la contraseña que el propio contribuyente
         // eligió, o con el código de un solo uso que le dio su contador.
         val porPassword = password.isNotBlank() && passHash.isNotBlank() &&
-            AuthStore.comparar(AuthStore.sha256(password + passSalt), passHash)
+            com.acdan.sat.scripts.PasswordHash.verificar(password, passHash, passSalt)
         val hash = item?.get("portalCodigoHash")?.toString().orEmpty()
         val salt = item?.get("portalSalt")?.toString().orEmpty()
         val porCodigo = codigo.isNotBlank() && hash.isNotBlank() &&
@@ -179,6 +179,16 @@ object PortalController {
             return ControllerResponse(401, """{"error":"CODIGO_INVALIDO"}""")
         }
         limpiarIntentos(key)
+        // Migración transparente de la contraseña del cliente.
+        if (porPassword && passHash.length == 64 && passSalt.isNotBlank()) {
+            runCatching {
+                val migrado = item!!.toMutableMap()
+                migrado["portalPasswordHash"] =
+                    com.acdan.sat.scripts.PasswordHash.derivar(password, passSalt)
+                migrado["updatedAt"] = Instant.now().toString()
+                dynamo().insertItem(clientesTable(), migrado.mapValues { it.value.toString() })
+            }
+        }
         val merged = item!!.toMutableMap()
         merged["portalUltimoAcceso"] = Instant.now().toString()
         // El código no se consume al entrar: se consume cuando la contraseña
@@ -208,7 +218,7 @@ object PortalController {
             ?: return ControllerResponse(404, """{"error":"CLIENTE_NO_ENCONTRADO"}""")
         val salt = UUID.randomUUID().toString()
         val merged = item.toMutableMap()
-        merged["portalPasswordHash"] = AuthStore.sha256(clave + salt)
+        merged["portalPasswordHash"] = com.acdan.sat.scripts.PasswordHash.derivar(clave, salt)
         merged["portalPasswordSalt"] = salt
         merged["portalPasswordDesde"] = Instant.now().toString()
         // Ya tiene contraseña: el código deja de servir.
@@ -241,7 +251,7 @@ object PortalController {
 
         val salt = UUID.randomUUID().toString()
         val merged = item.toMutableMap()
-        merged["portalPasswordHash"] = AuthStore.sha256(clave + salt)
+        merged["portalPasswordHash"] = com.acdan.sat.scripts.PasswordHash.derivar(clave, salt)
         merged["portalPasswordSalt"] = salt
         merged["portalPasswordDesde"] = Instant.now().toString()
         // El código deja de servir: el cliente entra con la contraseña que le

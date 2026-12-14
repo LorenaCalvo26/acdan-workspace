@@ -205,10 +205,21 @@ val loginUser: (AuthLoginInput?) -> Map<String, Any?> = { input ->
             if (partes.size != 2) {
                 resp(500, AuthStore.jsonError("PASSWORD_CORRUPTO"))
             } else {
-                val calculado = AuthStore.sha256(input.password + partes[1])
-                if (!AuthStore.comparar(calculado, partes[0])) {
+                // Se acepta el cálculo nuevo y el anterior; el anterior se migra al entrar.
+                if (!PasswordHash.verificar(input.password, partes[0], partes[1])) {
                     resp(401, AuthStore.jsonError("CREDENCIALES_INVALIDAS"))
                 } else {
+                    // Si la contraseña venía del método anterior, se re-guarda
+                    // ya derivada: nadie tiene que cambiarla, se migra sola.
+                    if (partes[0].length == 64) {
+                        runCatching {
+                            val migrado = item.toMutableMap()
+                            migrado["passwordHash"] =
+                                "${PasswordHash.derivar(input.password, partes[1])}:${partes[1]}"
+                            migrado["updatedAt"] = Instant.now().toString()
+                            AuthStore.dynamo().insertItem(AuthStore.tabla(), migrado.mapValues { it.value.toString() })
+                        }
+                    }
                     val rol = item["rol"]?.toString() ?: "OPERADOR"
                     val jwt = AuthStore.emitirJwt(
                         item["userId"]?.toString() ?: "",
@@ -284,7 +295,7 @@ val createUser: (AuthCreateInput?) -> Map<String, Any?> = { input ->
                         "userId" to UUID.randomUUID().toString(),
                         "email" to email,
                         "nombre" to input.nombre.trim(),
-                        "passwordHash" to "${AuthStore.sha256(clave + salt)}:$salt",
+                        "passwordHash" to "${PasswordHash.derivar(clave, salt)}:$salt",
                         "rol" to rol,
                         "status" to "active",
                         "createdAt" to Instant.now().toString(),
@@ -393,11 +404,11 @@ val changePassword: (AuthChangePasswordInput?) -> Map<String, Any?> = { input ->
                 if (partes.size != 2) {
                     resp(500, AuthStore.jsonError("PASSWORD_CORRUPTO"))
                 } else {
-                    val calculado = AuthStore.sha256(input.actual + partes[1])
-                    if (!AuthStore.comparar(calculado, partes[0])) {
+                    // Igual que en el login: acepta ambos cálculos.
+                    if (!PasswordHash.verificar(input.actual, partes[0], partes[1])) {
                         resp(401, AuthStore.jsonError("ACTUAL_INCORRECTA"))
                     } else if (AuthStore.comparar(
-                            AuthStore.sha256(input.nueva + partes[1]), partes[0]
+                            PasswordHash.derivar(input.nueva, partes[1]), partes[0]
                         )
                     ) {
                         resp(400, AuthStore.jsonError("NUEVA_IGUAL"))
@@ -405,7 +416,7 @@ val changePassword: (AuthChangePasswordInput?) -> Map<String, Any?> = { input ->
                         val salt = UUID.randomUUID().toString()
                         val merged = item.toMutableMap()
                         merged["passwordHash"] =
-                            "${AuthStore.sha256(input.nueva + salt)}:$salt"
+                            "${PasswordHash.derivar(input.nueva, salt)}:$salt"
                         // Ya eligió su propia contraseña: deja de ser temporal.
                         merged["debeCambiarPassword"] = "false"
                         merged["updatedAt"] = Instant.now().toString()
@@ -448,7 +459,7 @@ val seedAdmin: (AuthSeedInput?) -> Map<String, Any?> = { input ->
                 "userId" to UUID.randomUUID().toString(),
                 "email" to email,
                 "nombre" to input.nombre.trim().ifBlank { "Admin" },
-                "passwordHash" to "${AuthStore.sha256(input.password + salt)}:$salt",
+                "passwordHash" to "${PasswordHash.derivar(input.password, salt)}:$salt",
                 "rol" to "ADMIN",
                 "status" to "active",
                 "createdAt" to Instant.now().toString(),
