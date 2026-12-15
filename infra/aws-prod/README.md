@@ -8,23 +8,34 @@ El backlog vigente, los bloqueantes y las mejoras de costo están en
 [`../../TODO.md`](../../TODO.md). `infra/PROD.md` es histórico de la cuenta
 vieja y no debe usarse como lista de pendientes actual.
 
-## Estado actual — 2026-10-28
+## Estado actual — 2026-12-15
 
 | Punto | Estado |
 |---|---|
 | Cuenta / región | `035946121227` / `us-east-2` |
-| Portal | https://d22yqgesfr8apq.cloudfront.net |
-| Web ACDAN | https://d12e6ylodhs3df.cloudfront.net |
+| Portal | https://pilli.acdanconsultores.com.mx |
+| Web ACDAN | https://acdanconsultores.com.mx |
 | API directa | https://7dmg6gmr08.execute-api.us-east-2.amazonaws.com |
 | `terraform plan` | Sin cambios |
 | Health | `GET /health` → 200 |
-| Datos | 0 clientes, 0 documentos, 0 jobs |
-| Workers / colas | 0 workers, SQS y DLQ en 0 |
-| SNS | Suscripción pendiente de confirmar |
-| Prueba real | No ejecutada: falta cliente con CIEC/comprobantes |
+| Datos | 40 clientes, 2,493 documentos, 150 jobs, 2 usuarios |
+| Cola | SQS en 0; el worker se enciende solo cuando hay corrida |
+| Imagen API | `acdan-sat-api:20261214131755` |
+| Imagen worker | `acdan-sat-worker:20261207145505` |
 
 El health canónico es `/health` en la API directa. `/api/v1/health` no existe y
 responde `ROUTE_NOT_FOUND`.
+
+### El state de Terraform es local
+
+`terraform.tfstate` está solo en esta máquina: no hay backend remoto.
+**Desde otra máquina no se debe correr `terraform apply`** sin copiar antes el
+state (o sin configurar un backend remoto en S3). Si no, Terraform intenta crear
+de nuevo la infraestructura.
+
+Para trabajar en otra máquina: clonar el repo, copiar
+`infra/aws-prod/terraform.tfvars` y `infra/aws-prod/terraform.tfstate` (los dos
+están ignorados por git) y configurar el perfil AWS `acdan-prod`.
 
 ## Qué crea
 
@@ -140,18 +151,16 @@ aws sqs get-queue-attributes --queue-url https://sqs.us-east-2.amazonaws.com/035
 
 ### Prueba real, un cliente y un RFC
 
-**No hacer todavía** hasta confirmar SNS y revisar la UI pendiente. La
-autenticación de rutas staff y CORS ya están cerrados y verificados. Después:
+Ya se hizo: la plataforma opera con clientes reales y entrega el paquete
+mensual. Si un cambio toca el worker o el bot, pruébalo primero con un RFC de
+prueba y no con toda la cartera:
 
-1. Entra al portal y da de alta **un** cliente con su CIEC.
+1. Da de alta **un** cliente de prueba con su CIEC.
 2. Corre solo Opinión 32-D/Constancia y revisa el job, el PDF, `/pdfs/...`, los
-   logs y la salida automática del worker.
+   logs y la salida del worker.
 3. Si hay CFDI real, sincroniza **un** mes cerrado y verifica XML/PDF, totales y
    que no haya duplicados.
 4. Revisa SQS/DLQ y confirma que no quede ningún worker encendido.
-
-No ejecutes corridas masivas ni cargues el resto de clientes hasta que esa
-prueba pase.
 
 ## Dominio propio
 
@@ -167,13 +176,20 @@ Si vas a usar dominio:
 
 Sin dominio, todo funciona con las URLs `*.cloudfront.net`.
 
-## Correo y SNS
+## Correo
 
-- Confirma el correo de suscripción de SNS `acdan-sat-alertas` (o el nombre
-  que resulte de `project_name`).
-- Verifica que SMTP pueda enviar desde el dominio remitente.
-- El despliegue actual reutiliza el SMTP `contacto@igly.mx` y la API key de
-  OpenAI existente. Reemplazarlos por credenciales del cliente antes del handoff.
+- SMTP: `smtpout.secureserver.net:587`, cuenta `pillicontable@acdanconsultores.com.mx`.
+- El dominio `acdanconsultores.com.mx` tiene SPF (GoDaddy + Microsoft 365),
+  DKIM de GoDaddy (`secureserver1` y `secureserver2`) y DMARC `p=none` con
+  reportes a `lcalvo@acdanconsultores.com.mx`.
+- El MX del dominio está en Microsoft 365: `lcalvo@` es el buzón de negocio, de
+  privacidad y el Reply-To de los correos de prospectos.
+- Microsoft 365 no tiene su propio DKIM configurado (`selector1`/`selector2`);
+  no afecta el envío actual, que sale por GoDaddy.
+- Los correos de prospectos salen de `pillicontable@` con nombre visible
+  "ACDAN Consultores" y Reply-To a `lcalvo@` (ver `ProspectoMail.kt`).
+- El despliegue actual reutiliza la API key de OpenAI existente. Reemplazarla por
+  credenciales del cliente antes del handoff.
 - Si usas SES en modo sandbox, solo podrás enviar a correos verificados.
 
 ## Checklist antes de abrirlo al público
@@ -191,14 +207,15 @@ Ya está:
 
 Falta:
 
-- [ ] Suscripción SNS confirmada.
-- [ ] SMTP con SPF/DKIM/DMARC del dominio remitente.
-- [ ] Prueba real con un cliente/RFC y CFDI de un mes cerrado.
-- [ ] Rediseño de correos aprobado y portado a `EmailNotifier.kt`.
-- [ ] State de Terraform en S3 con cifrado y bloqueo.
+- [x] SMTP con SPF/DKIM/DMARC del dominio remitente.
+- [x] Prueba real con clientes, CFDI y paquete mensual.
+- [x] Rediseño de correos portado a `EmailNotifier.kt`.
+- [ ] State de Terraform en S3 con cifrado y bloqueo (hoy es local).
 - [ ] Migración del worker al task role de ECS y retiro de llaves estáticas.
 - [ ] Lifecycle de ECR para no acumular imágenes.
 - [ ] Rotación de JWT/SMTP/OpenAI/llaves antes del handoff.
+- [ ] Aplicar la regla de retención de 90 días de los paquetes en S3
+  (el aviso de privacidad ya la anuncia).
 
 El detalle y el orden recomendado están en [`../../TODO.md`](../../TODO.md).
 
@@ -212,6 +229,5 @@ El detalle y el orden recomendado están en [`../../TODO.md`](../../TODO.md).
 - Los secretos tienen ventana de recuperación de 7 días.
 - `terraform.tfvars` y `terraform.tfstate` contienen secretos, están ignorados
   por git y no deben compartirse fuera del handoff.
-- El diseño nuevo de correos sigue en `email-templates/`; si se quiere enviar
-  ese diseño, todavía hay que portarlo a `EmailNotifier.kt`.
-- Falta validar CFDI con comprobantes reales.
+- El diseño de correos vive en `backend/src/main/resources/templates/` y ya se
+  envía así (bienvenida, opinión, vencimiento, paquete, fallo, prospecto).
