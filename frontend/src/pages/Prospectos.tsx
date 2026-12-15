@@ -18,9 +18,25 @@ type Prospecto = {
 
 const RE_MAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
-/** Primera palabra del encabezado, para tolerar "Correo", "E-mail", "Email". */
+/** Encabezado normalizado: sin acentos, minúsculas, solo letras y números. */
 const norm = (k: string) =>
   String(k || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/**
+ * Busca el valor de una columna. Primero por nombre exacto y luego por
+ * coincidencia: así "Nombre del contacto" o "Correo electrónico" también entran.
+ */
+const coger = (fila: Record<string, any>, exactos: string[], contiene: string[]) => {
+  for (const k of exactos) {
+    if (fila[k] !== undefined && fila[k] !== null && String(fila[k]).trim() !== '') return fila[k]
+  }
+  for (const k of Object.keys(fila)) {
+    if (contiene.some(c => k.includes(c)) && fila[k] !== undefined && String(fila[k]).trim() !== '') return fila[k]
+  }
+  return ''
+}
+
+const digitosTelefono = (t: string) => t.replace(/\D/g, '').length
 
 export default function Prospectos() {
   const { jwt, user } = useAuth()
@@ -59,6 +75,10 @@ export default function Prospectos() {
   async function guardar() {
     const correo = email.trim().toLowerCase()
     if (!RE_MAIL.test(correo)) { setMsg({ txt: 'Escribe un correo válido.', bad: true }); return }
+    const tel = telefono.trim()
+    if (tel && (digitosTelefono(tel) < 10 || digitosTelefono(tel) > 15)) {
+      setMsg({ txt: 'Ese teléfono no sirve: deben ser entre 10 y 15 dígitos.', bad: true }); return
+    }
     setGuardando(true); setMsg(null)
     try {
       const r: any = await api('/prospectos/guardar', {
@@ -68,6 +88,7 @@ export default function Prospectos() {
       if (!r?.ok) {
         const mapa: Record<string, string> = {
           EMAIL_INVALIDO: 'Ese correo no es válido.',
+          TELEFONO_INVALIDO: 'Ese teléfono no sirve: deben ser entre 10 y 15 dígitos.',
           DADO_DE_BAJA: 'Ese prospecto pidió la baja; no se le vuelve a escribir.'
         }
         throw new Error(mapa[r?.error] || r?.error || 'No se pudo guardar')
@@ -106,26 +127,40 @@ export default function Prospectos() {
       const buf = await f.arrayBuffer()
       const wb = XLSX.read(new Uint8Array(buf), { cellDates: false })
       const rows = XLSX.utils.sheet_to_json<any>(wb.Sheets[wb.SheetNames[0]], { raw: true })
-      const filas = rows.map((raw: any) => {
+      const conCorreo = rows.map((raw: any) => {
         const n: Record<string, any> = {}
         Object.keys(raw).forEach(k => { n[norm(k)] = raw[k] })
         return {
-          email: String(n['email'] || n['correo'] || n['correoelectronico'] || '').trim(),
-          nombre: String(n['nombre'] || n['contacto'] || '').trim(),
-          despacho: String(n['despacho'] || n['empresa'] || '').trim(),
-          telefono: String(n['telefono'] || n['whatsapp'] || n['celular'] || '').trim()
+          email: String(coger(n, ['email', 'correo', 'correoelectronico', 'mail'], ['correo', 'email', 'mail'])).trim(),
+          nombre: String(coger(n, ['nombre', 'nombrecontacto', 'contacto'], ['nombre', 'contacto'])).trim(),
+          despacho: String(coger(n, ['despacho', 'despachocontable', 'empresa', 'negocio'], ['despacho', 'empresa', 'negocio'])).trim(),
+          telefono: String(coger(n, ['telefono', 'tel', 'celular', 'whatsapp', 'movil'], ['telefono', 'celular', 'whatsapp', 'movil'])).trim()
         }
-      }).filter(x => x.email)
+      })
+      const filas = conCorreo.filter(x => x.email)
+      const sinCorreo = conCorreo.length - filas.length
 
       if (filas.length === 0) throw new Error('No encontré correos en el archivo. La columna debe llamarse Email o Correo.')
+      if (filas.length > 500) throw new Error('El archivo trae más de 500 correos. Súbelo en partes.')
 
       const r: any = await api('/prospectos/bulk', {
         method: 'POST',
         body: JSON.stringify({ token: tok, rows: filas })
       })
+      const nEnv = Number(r?.enviados ?? 0);
+      const nRep = Number(r?.repetidos ?? 0);
+      const nErr = Number(r?.errores ?? 0);
+      const partes: string[] = [];
+      if (nEnv) partes.push(`${nEnv} correo(s) enviados`);
+      if (nRep) partes.push(`${nRep} ya tenían correo, no se les reenvió`);
+      if (nErr) partes.push(`${nErr} con problema`);
+      if (sinCorreo) partes.push(`${sinCorreo} fila(s) sin correo se ignoraron`);
+      const detalle = Array.isArray(r?.detalle) && r.detalle.length
+        ? ` ${r.detalle.slice(0, 5).join(' · ')}`
+        : '';
       setMsg({
-        txt: `${r?.enviados ?? 0} correo(s) enviados${r?.errores ? `, ${r.errores} con problema` : ''}.`,
-        bad: !!r?.errores
+        txt: (partes.join(', ') || 'No había correos que mandar') + '.' + detalle,
+        bad: nErr > 0
       })
       await cargar()
     } catch (err: any) {
@@ -174,7 +209,7 @@ export default function Prospectos() {
               <input type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={subirExcel} disabled={guardando} />
             </label>
             <span className="text-[11px] text-marino/45">
-              Columnas: Email, Nombre, Despacho, Teléfono.
+              Lee la primera hoja. Columnas: Email/Correo, Nombre/Contacto, Despacho/Empresa, Teléfono/Celular.
             </span>
           </div>
         </div>

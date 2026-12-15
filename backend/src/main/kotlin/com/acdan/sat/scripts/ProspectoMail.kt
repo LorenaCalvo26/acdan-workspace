@@ -48,10 +48,13 @@ object ProspectoMail {
         val saludo = if (nombre.trim().isBlank()) "Buen día:" else "Buen día, ${nombre.trim()}:"
         val html = runCatching {
             app.getInstance(TemplateProvider::class).load(
-                "templates/prospecto-tarifas",
+                "templates/prospecto-tarifas.html",
                 mapOf("saludo" to esc(saludo), "marca" to esc(PRODUCTO), "baja" to bajaUrl)
             )
-        }.getOrNull() ?: return false
+        }.getOrNull() ?: run {
+            println("[prospecto] no se pudo cargar la plantilla prospecto-tarifas.html")
+            return false
+        }
 
         return runCatching {
             val host = env("MAIL_HOST", required = false, default = "")

@@ -52,6 +52,21 @@ object ProspectoController {
     private fun pk(email: String) = "prospecto#${email.trim().lowercase()}"
     private fun esEmail(e: String) = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(e.trim())
 
+    /**
+     * Teléfono normalizado: solo dígitos, con `+` inicial si lo trae.
+     * Devuelve cadena vacía si no trae algo usable (10 dígitos o más).
+     * Un teléfono es opcional; si viene, tiene que servir para llamar.
+     */
+    private fun normalizarTelefono(t: String): String {
+        val crudo = t.trim()
+        if (crudo.isBlank()) return ""
+        val digitos = crudo.filter { it.isDigit() }
+        if (digitos.length < 10 || digitos.length > 15) return ""
+        return if (crudo.startsWith("+")) "+$digitos" else digitos
+    }
+
+    private fun telefonoDeclarado(t: String): Boolean = t.trim().isNotBlank()
+
     private fun ligaBaja(token: String) =
         "https://pilli.acdanconsultores.com.mx/baja?t=$token"
 
@@ -70,19 +85,23 @@ object ProspectoController {
         val email = req.email.trim().lowercase()
         if (!esEmail(email)) return ControllerResponse(400, """{"error":"EMAIL_INVALIDO"}""")
 
+        val telefono = normalizarTelefono(req.telefono)
+        if (telefonoDeclarado(req.telefono) && telefono.isBlank()) {
+            return ControllerResponse(400, """{"error":"TELEFONO_INVALIDO"}""")
+        }
+
         val previo = runCatching { db().getItem(tabla(), "pk", pk(email)) }.getOrNull()
         if (previo != null && previo["baja"]?.toString() == "true") {
             return ControllerResponse(409, """{"error":"DADO_DE_BAJA"}""")
         }
 
-        val yaEnviado = previo?.get("estado")?.toString() == "enviado"
         val ahora = Instant.now().toString()
 
         return guardarYEnviar(
             email = email,
             nombre = req.nombre.trim(),
             despacho = req.despacho.trim(),
-            telefono = req.telefono.trim(),
+            telefono = telefono,
             previo = previo,
             ahora = ahora,
             forzar = false
@@ -142,7 +161,9 @@ object ProspectoController {
     /** Alta en lote (desde Excel). Un error en una fila no tumba las demás. */
     fun bulk(req: ProspectosBulkRequest): ControllerResponse {
         if (!esAdmin(req.token)) return ControllerResponse(401, """{"error":"SOLO_ADMIN"}""")
+        if (req.rows.size > 500) return ControllerResponse(400, """{"error":"DEMASIADAS_FILAS"}""")
         var enviados = 0
+        var repetidos = 0
         val errores = mutableListOf<String>()
         val ahora = Instant.now().toString()
 
@@ -152,28 +173,41 @@ object ProspectoController {
                 errores.add("Fila ${i + 2}: el correo «${fila.email}» no es válido")
                 return@forEachIndexed
             }
+            val telefono = normalizarTelefono(fila.telefono)
+            if (telefonoDeclarado(fila.telefono) && telefono.isBlank()) {
+                errores.add("Fila ${i + 2}: el teléfono «${fila.telefono}» no sirve (debe tener 10 dígitos o más)")
+                return@forEachIndexed
+            }
             val previo = runCatching { db().getItem(tabla(), "pk", pk(email)) }.getOrNull()
             if (previo != null && previo["baja"]?.toString() == "true") {
                 errores.add("Fila ${i + 2}: $email pidió la baja; no se le vuelve a escribir")
                 return@forEachIndexed
             }
+            // Si ya tenía correo, no se le vuelve a escribir: se cuenta aparte
+            // para no decirle a la contadora que "salieron" correos que no salieron.
+            val yaTeniaCorreo = previo?.get("estado")?.toString() == "enviado"
             val r = guardarYEnviar(
                 email = email,
                 nombre = fila.nombre.trim(),
                 despacho = fila.despacho.trim(),
-                telefono = fila.telefono.trim(),
+                telefono = telefono,
                 previo = previo,
                 ahora = ahora,
                 forzar = false
             )
-            if (r.statusCode == 200) enviados++ else errores.add("Fila ${i + 2}: $email")
+            when {
+                r.statusCode != 200 -> errores.add("Fila ${i + 2}: $email")
+                yaTeniaCorreo -> repetidos++
+                else -> enviados++
+            }
         }
-        return ControllerResponse(200, Json.obj(mapOf(
-            "ok" to true,
-            "enviados" to enviados,
-            "errores" to errores.size,
-            "detalle" to errores
-        )))
+        // Json.obj convierte todo a texto; aquí se arma a mano para que
+        // `detalle` sea una lista de verdad y el front pueda mostrarla.
+        val detalle = errores.joinToString(",", "[", "]") { "\"${Json.esc(it)}\"" }
+        return ControllerResponse(
+            200,
+            """{"ok":true,"enviados":$enviados,"repetidos":$repetidos,"errores":${errores.size},"detalle":$detalle}"""
+        )
     }
 
     /** Reenvía el correo a un prospecto que ya existe. */
